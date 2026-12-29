@@ -129,7 +129,7 @@ You decide. Suggested checklist, walked on your own phone:
 
 ## 10. Questions for you
 
-1. Which building or spot should the player start from? Now: the main road beside the high school pin.
+1. Start spot: answered 29 Dec 2026. Every visit starts at the T-junction by B-1775, looking down the lane; the Refresh button keeps your place.
 2. Should neighbouring villages stay fully explorable, or should the map focus on Sarikhurad?
 3. Is the high school pin (R N Naik Sarvajanik High School) in the right place?
 4. What is the first thing you want to do in the village once walking around feels right?
@@ -143,6 +143,10 @@ First two pictures from the Survey camera on a real iPhone. Camera spots were so
 One picture inside the gate gave the tiled drive, planter walls and pots, wire pergola, tiled parking with a dark car, clear shed roof, tractor, cultivator and lawn (`src/world/custom/drive.ts`). Two pictures from the gate gave the mango and teak trees across the lane. The left planter wall runs into the left gate pillar, as the owner pointed out, and the pergola rests on the two gate pillars (front photo). Guesses: everything on the lawn beyond the picture edge, plate texts (left blank on purpose). Open: the height and line of the thick cable over the lane.
 
 The coconut beside B-1775 stands in one line with the one at the junction (owner, 29 Dec 2026).
+
+## Player: the owner's dog (29 Dec 2026)
+
+The player is a German Shepherd modelled after the owner's own dog (`src/player/dog.ts`), replacing the man. Walk, trot, gallop, jump, swim, sit after 5 s, panting after a run. Speeds and collisions are unchanged. The camera sits lower and rises over gates and hedges that would hide him. The photos are not in the repository.
 
 ## Survey camera (development only)
 

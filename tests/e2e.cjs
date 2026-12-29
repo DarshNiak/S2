@@ -12,16 +12,18 @@ const fail = m => { console.error('FAIL', m); process.exitCode = 1; };
     page.on('console', m => { if (m.type() === 'error' || /THREE|shader/i.test(m.text())) errors.push(m.text().slice(0, 600)); }); page.on('pageerror', e => errors.push(String(e)));
     await page.goto('http://localhost:4199/'); await page.waitForSelector('#loading.gone', { state: 'attached', timeout: 60000 });
     const pos = () => page.evaluate(() => ({ x: __game.walker.x, z: __game.walker.z, v: __game.walker.speed }));
+    // count drawn frames, not seconds: without a graphics chip a busy view draws only one or two a second, each worth 1/20 s of game time
+    const frames = n => page.evaluate(n => new Promise(r => { const t = performance.now(), k = () => n-- > 0 ? requestAnimationFrame(k) : r(performance.now() - t); requestAnimationFrame(k); }), n), t20 = await frames(5); console.log('frames per second here:', (5000 / t20).toFixed(1));
     const a = await pos();
     // hold the thumbstick forward with a real touch, then tap Run and hold it again
     const cdp = await ctx.newCDPSession(page), touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
-    await touch('touchStart', [{ x: 120, y: 280, id: 1 }]); await touch('touchMove', [{ x: 120, y: 215, id: 1 }]); await page.waitForTimeout(5000);
+    await touch('touchStart', [{ x: 120, y: 280, id: 1 }]); await touch('touchMove', [{ x: 120, y: 215, id: 1 }]); await frames(20);
     const b = await pos(); if (Math.hypot(b.x - a.x, b.z - a.z) < 1) fail('the thumbstick did not move the player'); if (b.v > 3.6) fail('jog too fast: ' + b.v);
     await touch('touchEnd', []); await page.touchscreen.tap(775, 310);
-    await touch('touchStart', [{ x: 120, y: 280, id: 1 }]); await touch('touchMove', [{ x: 120, y: 215, id: 1 }]); await page.waitForTimeout(6000);
+    await touch('touchStart', [{ x: 120, y: 280, id: 1 }]); await touch('touchMove', [{ x: 120, y: 215, id: 1 }]); await frames(20);
     const c = await pos(); if (c.v < 5) fail('Run did not speed the player up: ' + c.v);
     await page.screenshot({ path: `${out}/run.png` }); await touch('touchEnd', []);
-    await page.waitForTimeout(2500); const d = await pos(); if (d.v > .5) fail('the player kept moving after letting go');
+    await frames(14); const d = await pos(); if (d.v > .5) fail('the player kept moving after letting go');
     // tap a real house and read its code, then find the same house from a GPS position on the map
     await page.evaluate(() => __game.jumpTo(255, 430, .2)); await page.waitForTimeout(1500);
     await page.touchscreen.tap(600, 120); await page.waitForTimeout(400);

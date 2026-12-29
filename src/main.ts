@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import './style.css';
 import { Input } from './input';
-import { Character } from './player/character';
+import { Dog } from './player/dog';
 import { Walker } from './player/controller';
 import { VillageMap } from './ui/map';
 import { setUpdates } from './ui/update';
@@ -40,9 +40,11 @@ async function start() {
   scene.add(sky, terrain.group, water, buildRoads(world, roadMaps), roadside.group, houses.group, buildSigns(world), trees.group, grass.mesh);
   bar.style.width = '100%';
 
-  const hero = new Character(); scene.add(hero.root);
-  const input = new Input($('#view')), spawn = world.nearestRoad(200, -60), walker = new Walker(world, spawn.x, spawn.z); walker.place(spawn.x, spawn.z); walker.heading = spawn.ang;
-  try { const s = JSON.parse(store.get('pos') ?? 'null'); if (Array.isArray(s) && s.every(Number.isFinite)) { walker.place(s[0], s[1]); walker.heading = s[2]; } } catch { /* start at the school */ }
+  const hero = new Dog(); scene.add(hero.root);
+  const input = new Input($('#view')), spawn = { x: -171.9, z: -860.4, ang: -.1 }, walker = new Walker(world, spawn.x, spawn.z); walker.place(spawn.x, spawn.z); walker.heading = spawn.ang;      // the T-junction by B-1775, looking down the lane
+  // every visit starts there; only the menu's Refresh button (?r=) brings you back to where you were
+  const refreshed = new URLSearchParams(location.search).has('r'); if (refreshed) history.replaceState(null, '', './');
+  if (refreshed) try { const s = JSON.parse(store.get('pos') ?? 'null'); if (Array.isArray(s) && s.every(Number.isFinite)) { walker.place(s[0], s[1]); walker.heading = s[2]; } } catch { /* start at the junction */ }
   input.yaw = walker.heading + Math.PI;
   const map = new VillageMap(world, ground.image as HTMLImageElement, (x, z) => { walker.place(x, z); snap = true; }, b => choose(b), open => { input.enabled = !open; input.reset(); });
 
@@ -82,13 +84,13 @@ async function start() {
   sel.addEventListener('change', () => { q = sel.value; store.set('quality', q); setQuality(q === 'auto' ? 'medium' : q); slow = 0; });
   $('#menubtn').addEventListener('click', () => { dlg.showModal(); input.enabled = false; input.reset(); });
   $('#closemenu').addEventListener('click', () => dlg.close()); dlg.addEventListener('close', () => { input.enabled = true; });
-  $('#home').addEventListener('click', () => { walker.place(spawn.x, spawn.z); snap = true; dlg.close(); });
+  $('#home').addEventListener('click', () => { walker.place(spawn.x, spawn.z); walker.heading = spawn.ang; input.yaw = spawn.ang + Math.PI; snap = true; dlg.close(); });
   addEventListener('keydown', e => { if (e.code === 'KeyM' && !e.repeat && !dlg.open) map.toggle(); });
   const save = () => store.set('pos', JSON.stringify([+walker.x.toFixed(2), +walker.z.toFixed(2), +walker.heading.toFixed(3)]));
   document.addEventListener('visibilitychange', save); addEventListener('pagehide', save); setInterval(save, 5000);
   setUpdates($('#refresh'), $('#menubtn'), $('#updatenote'), save);
 
-  const look = new THREE.Vector3(), where = $('#where'); let dist = 4.4, last = performance.now(), slow = 0, frames = 0, since = last, tick = 0, named = 0, smoothY = walker.y, under = world.nearestRoad(walker.x, walker.z);
+  const look = new THREE.Vector3(), where = $('#where'); let dist = 3.4, over = 0, last = performance.now(), slow = 0, frames = 0, since = last, tick = 0, named = 0, smoothY = walker.y, under = world.nearestRoad(walker.x, walker.z);
   const frame = (now: number) => {
     const real = (now - last) / 1000, dt = Math.min(.05, real); last = now; time.value += dt;
     const i = input.read(dt), s = Math.sin(input.yaw), c = Math.cos(input.yaw);
@@ -98,13 +100,15 @@ async function start() {
     if (tick % 6 === 0 || snap) under = world.nearestRoad(walker.x, walker.z); const off = Math.hypot(walker.x - under.x, walker.z - under.z); hero.root.position.set(walker.x, smoothY + (walker.y - world.heightAt(walker.x, walker.z) < .02 || !walker.grounded ? roadLift(off - under.w / 2, under.w / 2) : 0), walker.z); hero.root.rotation.y = walker.heading; hero.update(dt, walker.speed, walker.grounded, walker.vy, walker.wade);
 
     // third-person camera that stays out of walls and above the ground
-    const cp = Math.cos(input.pitch), dx = Math.sin(input.yaw) * cp, dy = Math.sin(input.pitch), dz = Math.cos(input.yaw) * cp;
-    look.set(walker.x + c * .35, smoothY + 1.55, walker.z - s * .35); let want = input.zoom;
-    for (let d = .4; d <= input.zoom; d += .2) if (world.blocked(look.x + dx * d, look.y + dy * d, look.z + dz * d)) { want = Math.max(.5, d - .35); break; }
+    look.set(walker.x + c * .2, smoothY + .95, walker.z - s * .2);
+    const back = (pitch: number) => { const h = Math.cos(pitch), y = Math.sin(pitch); for (let d = .4; d <= input.zoom; d += .2) if (world.blocked(look.x + s * h * d, look.y + y * d, look.z + c * h * d)) return Math.max(.5, d - .35); return input.zoom; };
+    let want = 0, rise = 0; for (const r of [0, .2, .4, .6, .85]) { const w = back(Math.min(1.3, input.pitch + r)); if (w > want + .3) { want = w; rise = r; } if (want > input.zoom * .75) break; }      // look over a gate or hedge behind the dog
+    over = snap ? rise : over + (rise - over) * (1 - Math.exp(-5 * dt)); const pitch = Math.min(1.3, input.pitch + over); want = back(pitch);
+    const cp = Math.cos(pitch), dx = s * cp, dy = Math.sin(pitch), dz = c * cp;
     dist = snap || want < dist ? want : dist + (want - dist) * (1 - Math.exp(-4 * dt));
     camera.position.set(look.x + dx * dist, look.y + dy * dist, look.z + dz * dist);
     camera.position.y = Math.max(camera.position.y, world.heightAt(camera.position.x, camera.position.z) + .3, world.waterAt(camera.position.x, camera.position.z) + .2);
-    camera.lookAt(look); hero.root.visible = dist > .9; snap = false;
+    camera.lookAt(look); hero.root.visible = dist > .8; snap = false;
 
     const Q = QUALITY[cur]; terrain.update(walker.x, walker.z, Q.view); houses.update(walker.x, walker.z, Q.view); trees.update(walker.x, walker.z, Q.trees); grass.update(walker.x, walker.z, Q.grass); roadside.update(walker.x, walker.z, Q.grass);
     sky.position.copy(camera.position);
@@ -122,7 +126,7 @@ async function start() {
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(t => { last = since = t; frame(t); $('#loading').classList.add('gone'); });
-  Object.assign(window, { __game: { world, walker, input, renderer, setQuality, camera, scene, jumpTo: (x: number, z: number, yaw?: number) => { walker.place(x, z); if (yaw !== undefined) { input.yaw = yaw; walker.heading = yaw + Math.PI; } snap = true; } } });
+  Object.assign(window, { __game: { hero, world, walker, input, renderer, setQuality, camera, scene, jumpTo: (x: number, z: number, yaw?: number) => { walker.place(x, z); if (yaw !== undefined) { input.yaw = yaw; walker.heading = yaw + Math.PI; } snap = true; } } });
 }
 
 start().catch(e => { console.error(e); $('#loadtext').textContent = `Could not start: ${e?.message ?? e}. Please reload.`; });

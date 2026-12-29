@@ -1,6 +1,6 @@
 /** Thumbstick on the left half of the screen, look on the right, plus keyboard, mouse and gamepad. */
 export class Input {
-  yaw = 0; pitch = .16; zoom = 4.4; lastLook = -99; enabled = true; runToggle = false;
+  yaw = 0; pitch = .2; zoom = 3.4; lastLook = -99; enabled = true; runToggle = false;
   /** A quick touch or click that was not a drag. */
   onTap: (x: number, y: number) => void = () => {};
   private downs = new Map<number, [number, number, number]>();
@@ -30,7 +30,7 @@ export class Input {
       if (d && e.type === 'pointerup' && e.timeStamp - d[2] < 350 && Math.hypot(e.clientX - d[0], e.clientY - d[1]) < 9) this.onTap(e.clientX, e.clientY);
       if (this.stick?.id === e.pointerId) this.release(); if (this.look?.id === e.pointerId) this.look = null; };
     surface.addEventListener('pointerup', up); surface.addEventListener('pointercancel', up);
-    surface.addEventListener('wheel', e => { e.preventDefault(); this.zoom = Math.max(2.2, Math.min(14, this.zoom * (1 + Math.sign(e.deltaY) * .1))); }, { passive: false });
+    surface.addEventListener('wheel', e => { e.preventDefault(); this.zoom = Math.max(1.6, Math.min(14, this.zoom * (1 + Math.sign(e.deltaY) * .1))); }, { passive: false });
     surface.addEventListener('contextmenu', e => e.preventDefault());
     addEventListener('keydown', e => { if (!this.enabled) return; if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) this.jumpQ = true; } this.keys.add(e.code); });
     addEventListener('keyup', e => this.keys.delete(e.code));
