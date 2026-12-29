@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Building, World } from '../data';
 import { bounds } from '../data';
 import { claddingTexture, clayTexture, plasterTexture, rng } from '../textures';
@@ -138,8 +139,16 @@ export class House {
   mesh(g: THREE.BufferGeometry, m: THREE.Material, u: number, y: number, v: number, turn = 0) {
     const o = new THREE.Mesh(g, m), [x, z] = this.at(u, v); o.position.set(x, this.y0 + y, z); o.rotation.y = Math.atan2(-this.uz, this.ux) + turn; o.castShadow = o.receiveShadow = true; this.group.add(o); return o;
   }
+  /** Round bar between two plan points [u, y, v]. */
+  rod(a: number[], b: number[], r: number, color: RGB) {
+    const A = new THREE.Vector3(...this.P(a[0], a[1], a[2]) as [number, number, number]), B = new THREE.Vector3(...this.P(b[0], b[1], b[2]) as [number, number, number]), g = new THREE.CylinderGeometry(r, r, A.distanceTo(B), r > .012 ? 6 : 3, 1, true);
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize())).translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2);
+    const c = new THREE.Color(color), n = g.attributes.position.count; g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n * 3 }, (_, i) => [c.r, c.g, c.b][i % 3]), 3)); this.rods.push(g);
+  }
+  private rods: THREE.BufferGeometry[] = [];
+
   /** Leafy hedge following the ground between two plan points. */
-  hedge(u0: number, v0: number, u1: number, v1: number, h: number, w: number, colors: RGB[], seed = 1) {
+  hedge(u0: number, v0: number, u1: number, v1: number, h: number, w: number, colors: RGB[], seed = 1, crown?: RGB[]) {
     const L = Math.hypot(u1 - u0, v1 - v0), r = rng(seed), pos: number[] = [], nor: number[] = [], uv: number[] = [], col: number[] = [], idx: number[] = [], n = Math.round(L * 52);
     const ground = (u: number, v: number) => this.world.heightAt(...this.at(u, v)) - this.y0, du = (u1 - u0) / L, dv = (v1 - v0) / L;
     for (let i = 0; i < Math.ceil(L / 2); i++) {      // dark core so gaps between leaves stay closed
@@ -148,7 +157,7 @@ export class House {
     }
     for (let i = 0; i < n; i++) {
       const cap = r() < 2.4 / L, a = cap ? (r() < .5 ? .12 : L - .12) : r() * L, side = r() * 2 - 1, up = r(), top = up > .62, y = top ? h * (.92 + r() * .1) : .1 + r() * h * .85, off = (top || cap ? side : Math.sign(side)) * w * .42;
-      const u = u0 + du * a - dv * off, v = v0 + dv * a + du * off, s = .235 + r() * .11, [x, z] = this.at(u, v), c = new THREE.Color(colors[Math.floor(r() * colors.length)]).multiplyScalar((.5 + .6 * y / h) * (.8 + r() * .4));
+      const u = u0 + du * a - dv * off, v = v0 + dv * a + du * off, s = .235 + r() * .11, [x, z] = this.at(u, v), pick = crown && y > h * .8 ? crown : colors, c = new THREE.Color(pick[Math.floor(r() * pick.length)]).multiplyScalar((.5 + .6 * y / h) * (.8 + r() * .4));
       const o = new THREE.Object3D(), [nx, nz] = [this.at(u - dv * off, v + du * off)[0] - x, this.at(u - dv * off, v + du * off)[1] - z]; o.position.set(x, this.world.heightAt(x, z) + y, z);
       o.lookAt(x + nx + (r() - .5) * .3, o.position.y + (top ? .5 : .12), z + nz + (r() - .5) * .3); o.rotateZ(r() * 6); o.updateMatrix();
       const b = pos.length / 3, N = new THREE.Vector3(nx, top ? .6 : .25, nz).normalize();
@@ -187,6 +196,7 @@ export class House {
       const m = new THREE.Mesh(g, shared()[skin]); m.castShadow = m.receiveShadow = true; this.group.add(m);
     }
     for (const p of this.glass) this.group.add(new THREE.Mesh(p, shared().glass));
+    if (this.rods.length) { const m = new THREE.Mesh(mergeGeometries(this.rods)!, new THREE.MeshLambertMaterial({ vertexColors: true })); m.castShadow = true; this.group.add(m); }
     return this.group;
   }
 }

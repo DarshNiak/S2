@@ -101,18 +101,27 @@ export function b1775(world: World, b: Building): THREE.Group {
   h.block(c0, c1, .3, 4.45, 1.4);
 
   // ---- hedge, gate and palm at the lane
-  const RED = [0xc09c8c, 0xa88c78, 0x9c9c78, 0xc8947e], gy = (u: number, v: number) => world.heightAt(...h.at(u, v)) - h.y0;
-  h.group.add(farm(world, h)); h.hedge(3, -7, 10, -6.8, 1, .8, RED, 2); h.hedge(10, -6.8, 10.2, 5, 1, .8, RED, 3);
+  const gy = (u: number, v: number) => world.heightAt(...h.at(u, v)) - h.y0;
+  h.group.add(farm(world, h)); const GREENISH = [0xa8b898, 0x94a884, 0xb4b490, 0xa09c80], FLAME = [0xe87c60, 0xe06450, 0xd89474, 0xb8a080];
+  h.hedge(3.1, -7.1, 11.6, -7.1, 1.15, .85, GREENISH, 2, FLAME); h.hedge(11.6, -7.1, 11.4, 5, 1.1, .8, GREENISH, 3, FLAME);
   const bars = (u0: number, v0: number, u1: number, v1: number, y: number, top: number, n: number) => {
     for (let i = 0; i <= n; i++) { const u = u0 + (u1 - u0) * i / n, v = v0 + (v1 - v0) * i / n; h.box(u - .02, u + .02, y + .08, y + top, v - .02, v + .02, IRON); }
     for (const q of [.12, top - .06]) h.box(Math.min(u0, u1) - .02, Math.max(u0, u1) + .02, y + q, y + q + .06, Math.min(v0, v1) - .02, Math.max(v0, v1) + .02, IRON);
   };
   const y = gy(1.2, -7);
-  bars(-3, -7.1, -.45, -7.1, y, 1.25, 8); h.block(-3, -.45, -7.15, -7.05, 1.3);
+  {      // farm gate: black frame with wire mesh, hung on the last fence post
+    const a = [-3.05, -8.2], b = [-.5, -7.15], P = (k: number) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], line = (k0: number, y0: number, k1: number, y1: number, r: number, c = IRON) => { const p = P(k0), q = P(k1); h.rod([p[0], y + y0, p[1]], [q[0], y + y1, q[1]], r, c); };
+    for (const t of [.1, .75, 1.35]) line(0, t, 1, t, .025); for (const k of [0, .5, 1]) line(k, .1, k, 1.35, .025);
+    for (let i = -5; i < 16; i++) for (const s of [1, -1]) { let k0 = i / 16, k1 = k0 + .49, y0 = .1, y1 = 1.35; if (k0 < 0) { y0 += -k0 / .49 * 1.25; k0 = 0; } if (k1 > 1) { y1 -= (k1 - 1) / .49 * 1.25; k1 = 1; } line(s > 0 ? k0 : 1 - k0, y0, s > 0 ? k1 : 1 - k1, y1, .004, 0x55595a); }
+    h.blockRun(a, b, .08, 1.35);
+  }
   for (const u of [-.4, 2.6]) { h.box(u, u + .36, y - .4, y + 1.55, -7.25, -6.89, 0xb5b0a3); h.block(u, u + .36, -7.25, -6.89, 1.6); h.mesh(new THREE.SphereGeometry(.15, 14, 10), lam(0xf3f1ea), u + .18, y + 1.72, -7.07); }
   bars(1.32, -7.07, 2.58, -7.07, y, 1.55, 11); h.block(1.32, 2.6, -7.12, -7.02, 1.55); bars(0, -7.05, 0, -5.8, y, 1.55, 11);   // left leaf stands open so you can walk in
   for (const u of [-.42, 2.98]) h.box(u, u + .05, y, y + 2.6, -7.1, -7.05, IRON);
   h.box(-.42, 3.03, y + 2.55, y + 2.6, -7.1, -7.05, IRON);
+  {      // rough concrete strip from the gate to the lane
+    const e = [-10.15, -10.05, -10.3, -10.1, -10.25, -9.95, -10.2, -10.05, -9.9]; for (let i = 0; i < 8; i++) { const u = -.75 + i * .54, w = u + .54; for (let j = 0; j < 3; j++) { const V = (q: number, k: number) => -7 + (e[q] + 7) * k / 3, p = [[u, V(i, j + 1)], [w, V(i + 1, j + 1)], [w, V(i + 1, j)], [u, V(i, j)]]; h.quad(p.map(([a, b]) => [a, gy(a, b) + .15, b]), 0x94826c, 'plaster'); } }
+  }
   for (let i = 0; i < 9; i++) { const v = -7 + i * .8, a = gy(1.1, v), e = gy(1.1, v + .8); h.quad([[0, a + .05, v], [2.5, a + .05, v], [2.5, e + .05, v + .8], [0, e + .05, v + .8]], 0xa39c8e); }   // drive
   // coconut palm: foot and crown both located from the photos
   const palm = palmParts(), [px, pz] = h.at(-5.9, -2.3), [tx, tz] = h.at(-4.1, -4.1), H = 11.8, foot = world.heightAt(px, pz) - .1;

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { World } from '../data';
-import { foliage, leafBall, palmParts, rosette } from '../trees';
+import { foliage, leafBall, palmParts, rosette, teakShoot } from '../trees';
 import { frondTexture, photo, rng } from '../textures';
 import { roadDetail } from '../roads';
 import type { House } from './kit';
@@ -10,6 +10,7 @@ import type { House } from './kit';
  * The young mango farm between B-1775, the lane and the main road, with the junction behind it, from one photo taken on the
  * rear balcony of B-1775 (Dec 2026). The camera spot was solved from the lane, the main road and a palm already located in
  * other photos; every plant, pole and hedge below stands where its foot appears. Coordinates are world x, z.
+ * Two survey photos from the lane (Dec 2026) then fixed the hedge line, its fence, the farm gate, the poles and the teaks.
  * NOT seen: the farm's east end. The hedge there simply stops at the edge of the picture.
  */
 type Bush = [x: number, z: number, h: number, r: number, yellow?: number];
@@ -21,7 +22,7 @@ const COCO: Bush[] = [[-161.3, -855.1, 1.5, .8], [-158.1, -855.2, 2.6, 1.45], [-
 export function farm(world: World, h: House): THREE.Group {
   const g = new THREE.Group(), [ox, oz] = h.at(0, 0), [ax, az] = h.at(1, 0), [bx, bz] = h.at(0, 1);
   const L = (x: number, z: number) => [(x - ox) * (ax - ox) + (z - oz) * (az - oz), (x - ox) * (bx - ox) + (z - oz) * (bz - oz)];      // world to house plan
-  const gy = (x: number, z: number) => world.heightAt(x, z), RUST = 0x6e4034;
+  const gy = (x: number, z: number) => world.heightAt(x, z), RUST = 0x58382c;
 
   // ---- dug red-brown soil, cut from the photo
   const soil = (inside: (x: number, z: number) => number, x0: number, x1: number, z0: number, z1: number, tint: number) => {
@@ -39,11 +40,19 @@ export function farm(world: World, h: House): THREE.Group {
   // ---- clipped hedge along the lane, round the corner and along the main road
   const HEDGE = [0x9cc4b4, 0x90b8a0, 0xb0c0b0, 0x84ac90, 0xb4b8b0], RED = [0xbcb4b8, 0xa4b4a8, 0x98bca8, 0xc8a8a4, 0xa8c0b4], corner = [-167.15, -855.9], end = [-145.5, -857.7];
   const hedge = (a: number[], b: number[], hh: number, w: number, c: number[], seed: number) => { const [u0, v0] = L(a[0], a[1]), [u1, v1] = L(b[0], b[1]); h.hedge(u0, v0, u1, v1, hh, w, c, seed); };
-  hedge(h.at(-3.2, -7.2), [-168, -850], 1.1, .95, HEDGE, 1); hedge([-168, -850], corner, 1.1, .95, RED, 2); hedge(corner, [-159, -855.95], 1.12, .95, RED, 3); hedge([-159, -855.95], [-152, -857.05], 1.15, .95, HEDGE, 4); hedge([-152, -857.05], end, 1.15, .95, HEDGE, 5);
+  const lane = [h.at(-3.3, -8.05), h.at(-16.7, -7.8)]; hedge(lane[0], h.at(-10, -7.95), 1.15, .9, HEDGE, 1); hedge(h.at(-10, -7.95), lane[1], 1.15, .9, RED, 2); hedge(lane[1], corner, 1.1, .95, RED, 8); hedge(corner, [-159, -855.95], 1.12, .95, RED, 3); hedge([-159, -855.95], [-152, -857.05], 1.15, .95, HEDGE, 4); hedge([-152, -857.05], end, 1.15, .95, HEDGE, 5);
   // the far side of the lane, and wild growth beyond the main road
   const OLIVE = [0x8c9c78, 0x7c9068, 0x98a080, 0x6c8058], wild = (p: number[][], hh: number, r: number, seed: number) => h.thicket(p.map(q => L(q[0], q[1])), hh, r, OLIVE, seed);
-  hedge([-175.7, -831.5], [-174.3, -843], 1.15, 1, OLIVE, 6); hedge([-174.3, -843], [-174.6, -852.5], 1.15, 1, OLIVE, 7); wild([[-174.9, -853], [-176.4, -856]], 1.3, .8, 21);
+  const FRESH = [0x9cc878, 0x84b464, 0xb0cc88, 0x74a058, 0x98a880];
+  hedge([-178.6, -824], [-177.5, -832], 1.3, 1, FRESH, 9); hedge([-177.5, -832], [-176.6, -840], 1.3, 1, FRESH, 6); hedge([-176.6, -840], [-174.9, -846.5], 1.25, 1, FRESH, 10); hedge([-174.9, -846.5], [-174.8, -852.5], 1.2, 1, OLIVE, 7); wild([[-174.9, -853], [-176.4, -856]], 1.3, .8, 21);
   wild([[-179.5, -868], [-174.5, -868.6]], 2, 1.2, 22); wild([[-170.6, -867.8], [-165.2, -867.9]], 1.1, .75, 23); wild([[-161.2, -868.2], [-157, -868.4], [-150, -869.4]], 2.2, 1.35, 24);
+
+  // ---- fence in front of the lane hedge: old concrete posts, barbed wire, green net on the far part
+  const F = (k: number, off = 0) => h.at(-3.12 - 13.4 * k, -8.6 + .28 * k - off), fy = (k: number) => gy(...F(k)) - h.y0, fl = (k: number, t: number, off = 0) => { const p = L(...F(k, off) as [number, number]); return [p[0], fy(k) + t, p[1]]; };
+  for (let i = 0; i <= 5; i++) { const k = i / 5, p = fl(k, 0); h.box(p[0] - .06, p[0] + .06, p[1] - .2, p[1] + 1.38, p[2] - .06, p[2] + .06, 0xa89c8a); }
+  for (const t of [.3, .62, .94, 1.24]) for (let i = 0; i < 5; i++) { const m = fl(i / 5 + .1, t - .03, .07); h.rod(fl(i / 5, t, .07), m, .005, 0x8d8a82); h.rod(m, fl(i / 5 + .2, t, .07), .005, 0x8d8a82); }
+  { const pos: number[] = [], idx: number[] = []; for (let i = 0; i <= 10; i++) { const k = .2 + i * .08, [x, z] = F(k, -.03); pos.push(x, gy(x, z), z, x, gy(x, z) + 1.02 + .06 * Math.sin(i * 2.3), z); if (i) idx.push(i * 2 - 2, i * 2, i * 2 - 1, i * 2 - 1, i * 2, i * 2 + 1); }
+    const n = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); n.setIndex(idx); n.computeVertexNormals(); g.add(new THREE.Mesh(n, new THREE.MeshLambertMaterial({ color: 0x1f4f3a, transparent: true, opacity: .55, side: THREE.DoubleSide, depthWrite: false }))); }
 
   // ---- plants: each bush is a few leafy lobes over a dark core
   const balls: THREE.Matrix4[] = [], tint: THREE.Color[] = [], teak: THREE.Matrix4[] = [], teakTint: THREE.Color[] = [], guava: THREE.Matrix4[] = [], cores: THREE.Matrix4[] = [], stems: THREE.Matrix4[] = [], stars: THREE.Matrix4[] = [], starTint: THREE.Color[] = [], r = rng(41);
@@ -69,21 +78,23 @@ export function farm(world: World, h: House): THREE.Group {
   }
   for (const [x, z, H, R, y = 0] of SAPLING) { const b = gy(x, z); stem(x, b, z, .025, H * .7); lobe(x, b + H * .74, z, R, H * .27, y); dress(); }
   for (const [x, z, H, R] of [[-155.6, -840.9, 2.9, .9], [-157, -841.3, 2.5, .8], [-154.4, -841.4, 2.3, .75], [-152.5, -841.2, 1.5, .5]]) { const b = gy(x, z); stem(x, b, z, .05, H * .6); put(guava, x, b + H * .55, z, R, H * .47); put(cores, x, b + H * .5, z, R * .6, H * .38); }      // guava by the house wall
+  const TEAK = [[-179.2, -853.9, 15.5, 3], [-177.2, -856.2, 9.6, 2.5], [-179.4, -849.6, 16.5, 2.8], [-176.2, -853.6, 12.5, 2.6], [-176.9, -848.6, 14, 2.9], [-177.3, -845.6, 13.5, 2.9]], shoots: THREE.Matrix4[] = [], shootTint: THREE.Color[] = [];
   // teaks across the lane, tall and gappy with big yellowing leaves
-  for (const [x, z, H, R] of [[-179.2, -853.9, 15.5, 3], [-177.2, -856.2, 9.6, 2.5], [-179.4, -849.6, 16.5, 2.8]]) {
+  for (const [x, z, H, R] of TEAK) {
     const b = gy(x, z); stem(x, b, z, .2, H * .9);
-    for (let i = 0, n = Math.round(H * 2); i < n; i++) { const k = (i + r() * .8) / n, a = i * 2.4 + r(), s = R * (.36 - .1 * k) * (.7 + r() * .7), o = R * (1.05 - k * .62) * Math.sqrt(r()) * 1.15; put(teak, x + Math.cos(a) * o, b + H * (.24 + .74 * k), z + Math.sin(a) * o, s, s * .8); const v = .42 + .4 * k + r() * .2; teakTint.push(new THREE.Color(v * (.92 + r() * .2), v * .95, v * .72)); }
+    for (let i = 0, n = Math.round(H * 2); i < n; i++) { const k = (i + r() * .8) / n, a = i * 2.4 + r(), s = R * (.36 - .1 * k) * (.7 + r() * .7), o = R * (1.05 - k * .62) * Math.sqrt(r()) * 1.15; put(teak, x + Math.cos(a) * o, b + H * (.24 + .74 * k), z + Math.sin(a) * o, s, s * .8); const v = .42 + .4 * k + r() * .2; teakTint.push(new THREE.Color(v * .95, v * .95, v * .72));
+      const [cx, cy, cz] = [x + Math.cos(a) * o, b + H * (.24 + .74 * k), z + Math.sin(a) * o]; for (let q = 0; q < 24; q++) { const w = 1 - 1.8 * (q + .5) / 24, c = q * 2.4 + i, l = Math.sqrt(1 - w * w), f = .85 + r() * .4, e = .25 + r() * .19, y = r(), t = .55 + r() * .6; shoots.push(new THREE.Matrix4().compose(new THREE.Vector3(cx + Math.cos(c) * l * s * f, cy + w * s * .8 * f, cz + Math.sin(c) * l * s * f), new THREE.Quaternion().setFromEuler(new THREE.Euler((r() - .5) * .9 + Math.sin(c) * .5, r() * 6.28, (r() - .5) * .9 - Math.cos(c) * .5)), new THREE.Vector3(e, e, e))); shootTint.push(y < .2 ? new THREE.Color(.42 * t, .38 * t, .07 * t) : y < .3 ? new THREE.Color(.3 * t, .19 * t, .08 * t) : new THREE.Color(.17 * t, .23 * t, .07 * t)); } }
   }
   const inst = (geo: THREE.BufferGeometry, mat: THREE.Material, list: THREE.Matrix4[], colors?: THREE.Color[], cast = true) => { const m = new THREE.InstancedMesh(geo, mat, list.length); list.forEach((q, i) => { m.setMatrixAt(i, q); if (colors) m.setColorAt(i, colors[i]); }); m.castShadow = cast; m.receiveShadow = true; m.computeBoundingSphere(); g.add(m); };
   inst(leafBall(0, 44, .7, 31, 1.3), foliage(), balls.map(q => q.clone().scale(new THREE.Vector3(.86, .86, .86))), tint.map(c => c.clone().multiplyScalar(.6)));
   const leaf = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); leaf.onBeforeCompile = foliage().onBeforeCompile; 
-  { inst(rosette(), leaf, stars.map(m => m.clone().premultiply(new THREE.Matrix4().makeTranslation(157, 0, 848))), starTint, false); const near = g.children[g.children.length - 1], lod = new THREE.LOD(); lod.position.set(-157, 0, -848); lod.addLevel(near, 0); lod.addLevel(new THREE.Object3D(), 110); g.add(lod);
-    lod.update = c => { THREE.LOD.prototype.update.call(lod, c); if (roadDetail.lite) near.visible = false; }; }      // single leaves only matter close by
-  inst(leafBall(2, 26, 1.12, 32), foliage(), teak, teakTint); inst(leafBall(3, 70, .6, 33, 1.7), foliage(), guava);
+  { inst(rosette(), leaf, stars.map(m => m.clone().premultiply(new THREE.Matrix4().makeTranslation(157, 0, 848))), starTint, false); const near = g.children[g.children.length - 1], lod = new THREE.LOD(); lod.position.set(-157, 0, -848); const big = new THREE.Group(); inst(teakShoot(), leaf, shoots.map(m => m.clone().premultiply(new THREE.Matrix4().makeTranslation(157, 0, 848))), shootTint); big.add(near, g.children[g.children.length - 1]); lod.addLevel(big, 0); inst(leafBall(2, 26, 1.12, 32), foliage(), teak.map(m => m.clone().premultiply(new THREE.Matrix4().makeTranslation(157, 0, 848))), teakTint); const far = new THREE.Group(); far.add(g.children[g.children.length - 1]); lod.addLevel(far, 110); g.add(lod);
+    lod.update = c => { THREE.LOD.prototype.update.call(lod, c); if (roadDetail.lite) { big.visible = false; far.visible = true; } }; }      // single leaves only matter close by
+  inst(leafBall(3, 70, .6, 33, 1.7), foliage(), guava);
   inst(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshLambertMaterial({ color: 0x2b3a1e }), cores, undefined, false); inst(new THREE.CylinderGeometry(.75, 1, 1, 7), new THREE.MeshLambertMaterial({ color: 0x7a6650 }), stems);
   const block = (x: number, z: number, w: number, hh: number) => { const [u, v] = L(x, z); h.block(u - w, u + w, v - w, v + w, hh); };
   for (const [x, z, H, R] of MANGO) block(x, z, R * .45, H);
-  for (const [x, z] of [[-179.2, -853.9], [-177.2, -856.2], [-179.4, -849.6]]) block(x, z, .25, 6);
+  for (const [x, z] of TEAK) block(x, z, .25, 6);
 
   // ---- young coconut palms along the hedge: fronds straight from the ground
   const fr = new THREE.MeshLambertMaterial({ map: frondTexture(), alphaTest: .35, side: THREE.DoubleSide, color: 0xf0eab8 });
@@ -94,7 +105,7 @@ export function farm(world: World, h: House): THREE.Group {
   }
 
   // ---- tall coconut palm at the corner; its bent trunk follows the photo
-  const px = -166.5, pz = -854.3, pf = gy(px, pz), tr = new THREE.CatmullRomCurve3([[0, -.2, 0], [.28, 2.37, -.28], [.26, 3.9, -.26], [.13, 5.76, -.13], [-.02, 7.6, .02], [-.22, 9.8, .22], [-.34, 11.6, .35], [-.38, 13.9, .39]].map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+  const px = -166.1, pz = -853.9, pf = gy(px, pz), tr = new THREE.CatmullRomCurve3([[0, -.2, 0], [.28, 2.37, -.28], [.26, 3.9, -.26], [.13, 5.76, -.13], [-.02, 7.6, .02], [-.22, 9.8, .22], [-.34, 11.6, .35], [-.38, 13.9, .39]].map(([x, y, z]) => new THREE.Vector3(x, y, z)));
   const tube = new THREE.TubeGeometry(tr, 60, 1, 9), tp = tube.attributes.position, tc: number[] = [];
   for (let i = 0; i < tp.count; i++) { const s = Math.floor(i / 10) / 60, c = tr.getPointAt(s), w = .13 + .06 * (1 - s) + .1 * Math.max(0, 1 - s * 14), k = .82 + .18 * Math.sin(s * 330); tp.setXYZ(i, c.x + (tp.getX(i) - c.x) * w, c.y + (tp.getY(i) - c.y) * w, c.z + (tp.getZ(i) - c.z) * w); tc.push(.21 * k, .185 * k, .155 * k); }
   tube.setAttribute('color', new THREE.Float32BufferAttribute(tc, 3)); const trunk = new THREE.Mesh(tube, new THREE.MeshLambertMaterial({ vertexColors: true })); trunk.position.set(px, pf, pz); trunk.castShadow = true; g.add(trunk);
@@ -105,7 +116,7 @@ export function farm(world: World, h: House): THREE.Group {
   // ---- rusty iron pole with a green cable pipe, its stay, and the transformer across the main road
   const bar = (a: number[], b: number[], w: number, color: number) => { const A = new THREE.Vector3(...a as [number, number, number]), B = new THREE.Vector3(...b as [number, number, number]), m = new THREE.Mesh(new THREE.BoxGeometry(w, A.distanceTo(B), w), new THREE.MeshLambertMaterial({ color })); m.position.copy(A).add(B).multiplyScalar(.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.sub(A).normalize()); m.castShadow = true; g.add(m); };
   const disc = (x: number, y: number, z: number) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(.09, .13, .2, 10), new THREE.MeshLambertMaterial({ color: 0x4a2a20 })); m.position.set(x, y, z); g.add(m); };
-  const X = -166.05, Z = -855.35, y = gy(X, Z), dx = .77, dz = -.64;      // d = across the picture
+  const X = -167.3, Z = -856.75, y = gy(X, Z), dx = .77, dz = -.64;      // d = across the picture
   for (const s of [-.09, .09]) bar([X + dx * s, y, Z + dz * s], [X + dx * s * .7, y + 8.9, Z + dz * s * .7], .09, RUST);
   for (let i = 0; i < 9; i++) bar([X - dx * .1, y + 2 + i * .72, Z - dz * .1], [X + dx * .1, y + 2.3 + i * .72, Z + dz * .1], .035, RUST);
   bar([X + dx * .75, y, Z + dz * .75], [X + dx * .1, y + 6.6, Z + dz * .1], .1, RUST);
@@ -121,7 +132,15 @@ export function farm(world: World, h: House): THREE.Group {
   for (const k of [-.05, .5, 1.05]) { const p = at(k, 6.5); disc(p[0], p[1], p[2]); }
   const wire = (a: number[], b: number[], sag: number) => { const pts = Array.from({ length: 17 }, (_, i) => { const t = i / 16; return new THREE.Vector3(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t); }); g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x3f3f3f }))); };
   for (const w of [-.45, 0, .45]) { const a = [X + dx * w, y + (w ? 8.55 : 9.1), Z + dz * w]; wire(a, at(.5 + w * 1.2, 6.6), .35); wire(a, [-215 + w, y + 7.6, -858 + w], 1.2); wire(at(.5 + w * 1.2, 6.6), [-128, y1 + 7.4, -872 + w], 1.3); }
-  for (const w of [-.6, .6]) wire([X + dx * w, y + 7.5, Z + dz * w], [-172.2 + w * .4, y + 6.6, -829.3], .5);
+  // second, leaning iron pole with a street lamp, props and yellow sleeves; a thick black cable runs from here down the lane
+  const ex = -168, ez = -857, tip = [ex - 1.05, y + 5.9, ez + .1], along = [-172.3, y + 7.2, -820.5];
+  bar([ex, y - .1, ez], tip, .12, RUST); for (const [k, w] of [[.97, .45], [.82, .5]]) { const c = [ex - 1.05 * k, y + 5.9 * k, ez + .1 * k]; bar([c[0] - dx * w, c[1] - .05, c[2] - dz * w], [c[0] + dx * w, c[1] + .08, c[2] + dz * w], .06, RUST); disc(c[0] - dx * w, c[1] + .08, c[2] - dz * w); disc(c[0] + dx * w, c[1] + .2, c[2] + dz * w); }
+  for (const [a, b] of [[-.55, .25], [-.4, -.3], [.3, .35]]) bar([ex + a, y, ez + b], [ex - .1, y + 1.15, ez], .07, 0x2c2826);
+  bar([ex + .1, y, ez], [ex + .16, y + 5.2, ez], .08, 0x35383a); bar([ex + .1, y + .7, ez], [ex + .11, y + 1.75, ez], .1, 0xd8b21c); bar([ex + .45, y + .9, ez + .1], [ex + .38, y + 1.7, ez + .1], .09, 0xd8b21c); bar([ex + .45, y, ez + .1], [ex + .3, y + 5, ez + .1], .07, 0x35383a);
+  bar([ex - .5, y + 2.9, ez], [ex - .95, y + 3.15, ez + .3], .11, 0xc9cdcc); { const [mx, mz] = h.at(-16.5, -8.75), my = gy(mx, mz); bar([mx, my, mz], [mx, my + .42, mz], .17, 0xe0b400); }
+  block(ex, ez, .3, 5);
+  for (const w of [-.6, -.2, .2, .6]) wire([X + dx * w, y + 7.5, Z + dz * w], [along[0] + w * .8, along[1], along[2]], .5);
+  { const pts = Array.from({ length: 13 }, (_, i) => { const t = i / 12; return new THREE.Vector3(X + (along[0] - X) * t, y + 6.6 + (along[1] - y - 7.3) * t - 2.2 * t * (1 - t), Z + (along[2] - Z) * t); }); const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, .035, 5), new THREE.MeshLambertMaterial({ color: 0x17181a })); g.add(m); }
 
   // ---- road sign seen from behind, village name board, farm gate over the road, tiller
   const sx = -175.4, sz = -859.1, sy = gy(sx, sz); bar([sx, sy, sz], [sx, sy + 2.2, sz], .05, 0x33302e);

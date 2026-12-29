@@ -116,7 +116,7 @@ function surface(maps: RoadMaps, paving: boolean): THREE.Material {
         float grain = mix(a.x, b.x, mixer) * 2.; bump = mix(a.yz, b.yz, mixer) * 1.1;
         if (kind < 1.5) {
           float main = step(.5, kind);
-          col = mix(lin(117., 109., 101.), lin(98., 96., 94.), main * .8);                                // sun-bleached old bitumen
+          col = mix(lin(133., 118., 103.), lin(98., 96., 94.), main * .8);                                // sun-bleached old bitumen
           col *= mix(1., pow(grain, 1.5), .35 + .65 * close);
           col *= .74 + .30 * wear.g + .26 * n1 + .16 * wear2.g;                                               // stains and old patches
           col = mix(col, lin(134., 115., 93.), clamp(.38 * smoothstep(-.75, 0., d) + .30 * smoothstep(.52, .8, wear2.g), 0., .6));   // tan dust, thick at the edges
@@ -220,6 +220,7 @@ export class Roadside {
       const put = (mesh: THREE.InstancedMesh, k: number, d: number, side: number, s: number, tilt: number, sy = s): boolean => {
         const t = r() * l, a = r() * 6.283, b1 = (r() - .5) * tilt, b2 = (r() - .5) * tilt, o = side * (w.w / 2 + d), px = ax + ux * t - uz * o, pz = az + uz * t + ux * o, dist = Math.hypot(px - x, pz - z);
         if (dist > R || k >= mesh.instanceMatrix.count || onRoad(px, pz, w) || !this.world.free(px, pz)) return false;
+        if (mesh === this.straw && px > -173.5 && px < -166 && pz > -859 && pz < -823) return false;      // bare gravel in front of B-1775 (survey photos)
         const f = Math.min(1, (R - dist) / 5); m.compose(V.set(px, this.world.heightAt(px, pz) + roadLift(d, w.w / 2), pz), Q.setFromEuler(e.set(b1, a, b2)), S.set(s * f, sy * f, s * f)); mesh.setMatrixAt(k, m); return true;
       };
       for (const side of [-1, 1]) {

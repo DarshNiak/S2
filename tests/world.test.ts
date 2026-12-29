@@ -95,7 +95,7 @@ describe('the walker', () => {
     expect(walk(11, 7, 7, 7)).toBeGreaterThan(1);            // side wall stops you
   });
   it('keeps the lane where the photos show it, between B-1755 and B-1775', () => {
-    const r = world.nearestRoad(-173.6, -816); expect(Math.hypot(r.x + 173.6, r.z + 816)).toBeLessThan(1);
+    const r = world.nearestRoad(-174.9, -816); expect(Math.hypot(r.x + 174.9, r.z + 816)).toBeLessThan(1);      // moved 1.3 m west by the survey photos of 29 Dec 2026
   });
   it('the mango farm beside B-1775: hedge on both roads, no wild trees or grass, reachable from the yard', async () => {
     const walk = await visit('B-1775', 0, 0, 1, 0), w = (x: number, z: number, x1: number, z1: number) => walk(x, -z, x1, -z1);      // plain world positions

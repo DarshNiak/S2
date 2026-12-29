@@ -134,7 +134,7 @@ export function b1755(world: World, b: Building): THREE.Group {
   const pole = (u: number, v: number, H: number, r: number, c: number) => { h.mesh(new THREE.CylinderGeometry(r * .75, r, H, 10), new THREE.MeshLambertMaterial({ color: c }), u, g(u, v) + H / 2 - .1, v); h.block(u - r, u + r, v - r, v + r, H); };
   pole(.1, -7.1, 7.8, .13, 0x6d5442); pole(10.7, -11.4, 7.4, .14, 0x5d5348); pole(14.1, -13.1, 4.6, .07, 0x8b8f8d);
   h.box(-.2, .3, 7.35, 7.45, -7.2, -6.9, IRON); h.box(10.2, 11.2, 7, 7.1, -11.45, -11.35, IRON); h.box(-.2, .4, g(0, -7) + 2.3, g(0, -7) + 3, -7.28, -7.25, 0xe2d23a);      // yellow board, left blank
-  for (const k of [-.12, .22]) { h.wire([.1 + k, 7.45, -7.1], [10.7 + k, 7.1, -11.4], .35); h.wire([10.7 + k, 7.1, -11.4], [33 + k, 7.6, -13.6], .7); h.wire([.1 + k, 7.45, -7.1], [-30 + k, 7.6, -7.2], .8); }
+  for (const k of [-.12, .22]) { h.wire([.1 + k, 7.45, -7.1], [10.7 + k, 7.1, -11.4], .35); h.wire([.1 + k, 7.45, -7.1], [-30 + k, 7.6, -7.2], .8); }
   h.wire([10.7, 6.9, -11.4], [3.6, 5.9, .1], .4);
   return h.finish();
 }

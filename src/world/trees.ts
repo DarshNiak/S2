@@ -59,6 +59,17 @@ export function rosette(): THREE.BufferGeometry {
   return p.geometry();
 }
 
+/** Teak shoot: six big oval leaves hanging off a twig, 1 unit from the middle to the leaf tips. */
+export function teakShoot(): THREE.BufferGeometry {
+  const p = new Parts, r = rng(14);
+  for (let i = 0; i < 6; i++) {
+    const up = .35 - i * .1, len = .8 + r() * .25, w = .24 + r() * .08, lit = [1.15, .7, 1, .82, 1.25, .6][i], at = (t: number) => [t * len, up * t - (.3 + r() * .1) * t * t], P = [.06, .4, .78, 1].map(at), g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute([...P[0], 0, ...P[1], w, ...P[1], -w, ...P[2], w * .72, ...P[2], -w * .72, ...P[3], 0], 3)); g.setIndex([0, 1, 2, 2, 1, 4, 4, 1, 3, 4, 3, 5]);
+    p.add(g.rotateY(i * 2.4 + r() * .5), (x, _y, z) => { const k = (.5 + .5 * Math.min(1, Math.hypot(x, z) * 1.4)) * lit; return [k, k, k]; }, (x, _y, z) => unit(x * .8, .8, z * .8), [.5, .5]);
+  }
+  return p.geometry();
+}
+
 /** Wide orchard tree (mango, chikoo) 1 m tall: a crown of several uneven lobes reaching low, as in the photos; scaled to the measured height. */
 function broadleaf(cards: number, size: number, trunk: boolean): [THREE.BufferGeometry, THREE.BufferGeometry | null] {
   const q = rng(77), lobes = [[0, .72, 0, .25]], leaf = new Parts, r = rng(cards);      // same lobes at every detail level
