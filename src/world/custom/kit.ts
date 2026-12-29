@@ -157,6 +157,28 @@ export class House {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
     const m = new THREE.Mesh(g, shared().leaf); m.receiveShadow = true; this.group.add(m);
   }
+  /** Wild roadside growth: overlapping leafy lumps of uneven height, following the ground. */
+  thicket(line: number[][], h: number, r: number, colors: RGB[], seed = 1) {
+    const rnd = rng(seed), pos: number[] = [], nor: number[] = [], uv: number[] = [], col: number[] = [], idx: number[] = [], o = new THREE.Object3D(), t = new THREE.Vector3(), N = new THREE.Vector3(), cores: number[][] = [];
+    for (let i = 0; i + 1 < line.length; i++) {
+      const [a, b] = [line[i], line[i + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]); this.blockRun(a, b, r * 1.1, h);
+      for (let s = 0; s < L; s += r * .62) {
+        const k = s / L, R = r * (.72 + rnd() * .5), H = h * (.62 + rnd() * .5), [x, z] = this.at(a[0] + (b[0] - a[0]) * k + (rnd() - .5) * r * .5, a[1] + (b[1] - a[1]) * k + (rnd() - .5) * r * .5), g = this.world.heightAt(x, z), hue = rnd();
+        cores.push([x, g, z, R * .74, H * .82]);
+        for (let q = 0, n = Math.round(100 * R * (H + R)); q < n; q++) {
+          const w = rnd() * 6.283, y = Math.pow(rnd(), .8), f = Math.sqrt(Math.max(0, 1 - y * y * .92)) * (.86 + rnd() * .24), size = .12 + rnd() * .1, ex = rnd() < .05 ? 1.16 : 1;
+          N.set(Math.cos(w) * f / R, y / H * 1.1, Math.sin(w) * f / R).normalize(); o.position.set(x + Math.cos(w) * f * R * ex, g + .05 + y * H * ex, z + Math.sin(w) * f * R * ex);
+          o.lookAt(o.position.x + N.x + (rnd() - .5) * .9, o.position.y + N.y + (rnd() - .5) * .9, o.position.z + N.z + (rnd() - .5) * .9); o.rotateZ(rnd() * 6); o.updateMatrix();
+          const c = new THREE.Color(colors[Math.floor((hue * .6 + rnd() * .4) * colors.length)]).multiplyScalar((.42 + .7 * y) * (.75 + rnd() * .5)), B = pos.length / 3;
+          for (const [p, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { t.set(p * size, v * size, 0).applyMatrix4(o.matrix); pos.push(t.x, t.y, t.z); nor.push(N.x, N.y, N.z); uv.push((p + 1) / 2, (v + 1) / 2); col.push(c.r, c.g, c.b); }
+          idx.push(B, B + 1, B + 2, B, B + 2, B + 3);
+        }
+      }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+    const m = new THREE.Mesh(g, shared().leaf); m.receiveShadow = true; m.castShadow = true; this.group.add(m);
+    const core = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 9, 5, 0, 6.2832, 0, 1.5708), new THREE.MeshLambertMaterial({ color: 0x141c0d }), cores.length); cores.forEach(([x, y, z, a, b], i) => core.setMatrixAt(i, new THREE.Matrix4().makeScale(a, b, a).setPosition(x, y - .05, z))); core.computeBoundingSphere(); this.group.add(core);
+  }
   finish(): THREE.Group {
     for (const [skin, B] of this.skins) {
       const g = new THREE.BufferGeometry();

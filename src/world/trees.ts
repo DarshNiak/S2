@@ -117,7 +117,7 @@ export class Trees {
       const a = s * .3927 + i, w = isPalm ? 1 : .85 + ((s * 7) % 32) / 90, cs = Math.cos(a) * h * w, sn = Math.sin(a) * h * w;
       const slim = isPalm && lod >= 2 ? .5 : 1;
       m.set(cs * slim, 0, sn * slim, tx[i], 0, h * 1.04, 0, this.world.heightAt(tx[i], tz[i]) - .05, -sn * slim, 0, cs * slim, tz[i], 0, 0, 0, 1);
-      const v = .82 + ((s * 13) % 64) / 180; c.setRGB(v * (.92 + (s % 9) * .028), v, v * .9);
+      const v = .82 + ((s * 13) % 64) / 180; c.setRGB(v * (.94 + (s % 9) * .028), v * .91, v * .84);
       for (const l of layers) if (l.n < l.mesh.instanceMatrix.count) { l.mesh.setMatrixAt(l.n, m); l.mesh.setColorAt(l.n++, c); }
     }
     for (const l of all) { l.mesh.count = l.n; l.mesh.instanceMatrix.needsUpdate = true; if (l.mesh.instanceColor) l.mesh.instanceColor.needsUpdate = true; }
@@ -148,10 +148,10 @@ export class Grass {
       const a = (q & 255) / 255, b = ((q >>> 8) & 255) / 255, d = ((q >>> 16) & 255) / 255, gx = (ix + a) * st, gz = (iz + b) * st, dist = Math.hypot(gx - x, gz - z);
       if (dist > R || k >= 6000) continue;
       const cell = this.world.grass[Math.min(n - 1, Math.max(0, Math.round((gz + half) / grid))) * n + Math.min(n - 1, Math.max(0, Math.round((gx + half) / grid)))] ?? 0;
-      if (d * 255 > cell * 1.15) continue;
+      if (d * 255 > cell * 1.15 || this.world.onRoad(gx, gz)) continue;
       const s = (.38 + b * .55) * Math.min(1, (R - dist) / 8), e = a * 6.28;
       m.set(Math.cos(e) * s, 0, Math.sin(e) * s, gx, 0, s, 0, this.world.heightAt(gx, gz), -Math.sin(e) * s, 0, Math.cos(e) * s, gz, 0, 0, 0, 1);
-      this.mesh.setMatrixAt(k, m); c.setRGB(.27 + b * .20, .33 + b * .10, .20); this.mesh.setColorAt(k++, c);
+      this.mesh.setMatrixAt(k, m); c.setRGB(.28 + b * .20, .22 + b * .08, .2); this.mesh.setColorAt(k++, c);
     }
     this.mesh.count = k; this.mesh.instanceMatrix.needsUpdate = true; this.mesh.instanceColor!.needsUpdate = true;
   }

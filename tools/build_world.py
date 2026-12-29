@@ -75,6 +75,7 @@ OVER = json.load(open(Path(__file__).parent / "overrides.json"))
 for f in OVER["roads"]:                          # each entry slides one stretch of road east, by an amount given at southings z
     at, table = shapely.Point(f["near"][0], -f["near"][1]), sorted(f["shift_east"])
     w = min(roads, key=lambda w: w["g"].distance(at))
+    w["w"] = f.get("width", w["w"])
     w["g"] = shapely.LineString([(e + float(np.interp(-n, *zip(*table), left=0, right=0)), n) for e, n in w["g"].segmentize(3).coords])
 road_area = unary_union([w["g"].buffer(w["w"] / 2) for w in roads])
 rail_area = unary_union([w["g"].buffer(3) for w in rails])

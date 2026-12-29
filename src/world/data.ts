@@ -170,13 +170,29 @@ export class World {
 
   villageAt(x: number, z: number): string | null { return this.meta.villages.find(v => inPoly(v.p, x, z))?.n ?? null; }
 
-  nearestRoad(x: number, z: number): { x: number; z: number; d: number; name?: string; ang: number } {
-    let best = { x, z, d: Infinity, ang: 0 } as { x: number; z: number; d: number; name?: string; ang: number };
+  /** True on paving or its gravel edge; built once as one bit per square metre. */
+  onRoad(x: number, z: number): boolean {
+    const n = this.meta.half * 2;
+    if (!this.paved) {
+      this.paved = new Uint8Array(Math.ceil(n * n / 8));
+      for (const w of this.meta.ways) for (let i = 0; i + 3 < w.p.length; i += 2) {
+        const [ax, az, bx, bz] = w.p.slice(i, i + 4), r = w.w / 2 + .7;
+        for (let u = Math.floor(Math.min(ax, bx) - r); u <= Math.max(ax, bx) + r; u++) for (let v = Math.floor(Math.min(az, bz) - r); v <= Math.max(az, bz) + r; v++) {
+          const k = (v + n / 2) * n + u + n / 2; if (Math.abs(u) < n / 2 - 1 && Math.abs(v) < n / 2 - 1 && closest(ax, az, bx, bz, u + .5, v + .5)[2] < r) this.paved[k >> 3] |= 1 << (k & 7);
+        }
+      }
+    }
+    const k = (Math.floor(z) + n / 2) * n + Math.floor(x) + n / 2; return !!(this.paved[k >> 3] >> (k & 7) & 1);
+  }
+  private paved: Uint8Array | null = null;
+
+  nearestRoad(x: number, z: number): { x: number; z: number; d: number; w: number; name?: string; ang: number } {
+    let best = { x, z, d: Infinity, w: 3, ang: 0 } as { x: number; z: number; d: number; w: number; name?: string; ang: number };
     for (const w of this.meta.ways) {
       if (w.k === 'rail') continue;
       for (let i = 0; i + 3 < w.p.length; i += 2) {
         const [cx, cz, d] = closest(w.p[i], w.p[i + 1], w.p[i + 2], w.p[i + 3], x, z);
-        if (d < best.d) best = { x: cx, z: cz, d, name: w.n, ang: Math.atan2(w.p[i + 2] - w.p[i], w.p[i + 3] - w.p[i + 1]) };
+        if (d < best.d) best = { x: cx, z: cz, d, w: w.w, name: w.n, ang: Math.atan2(w.p[i + 2] - w.p[i], w.p[i + 3] - w.p[i + 1]) };
       }
     }
     return best;

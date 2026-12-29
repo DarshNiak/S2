@@ -6,7 +6,7 @@ import { Walker } from './player/controller';
 import { VillageMap } from './ui/map';
 import { buildBuildings, buildSigns } from './world/buildings';
 import { codeOf, loadWorld, toLatLon, type Building } from './world/data';
-import { buildRoads } from './world/roads';
+import { buildRoads, loadRoadMaps, roadDetail, roadLift, Roadside } from './world/roads';
 import { buildSky, HAZE, SUN } from './world/sky';
 import { Terrain } from './world/terrain';
 import { noiseTexture } from './world/textures';
@@ -23,7 +23,7 @@ const store = { get: (k: string) => { try { return localStorage.getItem(`sarikhu
 
 async function start() {
   const bar = $('#bar'), base = `${import.meta.env.BASE_URL}world/`;
-  const [world, ground] = await Promise.all([loadWorld(base, f => { bar.style.width = `${f * 80}%`; }), new THREE.TextureLoader().loadAsync(`${base}ground.webp`)]);
+  const noise = noiseTexture(), [world, ground, roadMaps] = await Promise.all([loadWorld(base, f => { bar.style.width = `${f * 80}%`; }), new THREE.TextureLoader().loadAsync(`${base}ground.webp`), loadRoadMaps(base, noise)]);
   $('#loadtext').textContent = 'Building the village…';
   await new Promise(r => setTimeout(r, 30));
 
@@ -34,9 +34,9 @@ async function start() {
   const sun = new THREE.DirectionalLight(0xffecd0, 3.1); sun.shadow.bias = -.0006; sun.shadow.normalBias = .05;
   const sc = sun.shadow.camera; sc.left = sc.bottom = -48; sc.right = sc.top = 48; sc.near = 1; sc.far = 220; scene.add(sun, sun.target);
 
-  const noise = noiseTexture(), sky = buildSky(time), terrain = new Terrain(world, ground, noise), houses = buildBuildings(world), trees = new Trees(world, time), grass = new Grass(world, time);
+  const sky = buildSky(time), terrain = new Terrain(world, ground, noise), houses = buildBuildings(world), trees = new Trees(world, time), grass = new Grass(world, time), roadside = new Roadside(world);
   const water = buildWater(world, noise, new THREE.Color(.62, .72, .78), time); (water.material as THREE.ShaderMaterial).uniforms.uSun.value = SUN;
-  scene.add(sky, terrain.group, water, buildRoads(world), houses.group, buildSigns(world), trees.group, grass.mesh);
+  scene.add(sky, terrain.group, water, buildRoads(world, roadMaps), roadside.group, houses.group, buildSigns(world), trees.group, grass.mesh);
   bar.style.width = '100%';
 
   const hero = new Character(); scene.add(hero.root);
@@ -69,7 +69,7 @@ async function start() {
 
   let q = store.get('quality') ?? 'auto', cur = '', snap = true;
   const setQuality = (name: string) => {
-    if (!(name in QUALITY)) name = 'medium'; cur = name; const c = QUALITY[name];
+    if (!(name in QUALITY)) name = 'medium'; cur = name; const c = QUALITY[name]; roadDetail.lite = name === 'low';
     renderer.setPixelRatio(Math.min(devicePixelRatio, c.dpr)); renderer.shadowMap.enabled = sun.castShadow = c.shadow > 0;
     if (c.shadow) { sun.shadow.mapSize.set(c.shadow, c.shadow); sun.shadow.map?.dispose(); sun.shadow.map = null; }
     fog.far = c.view; fog.near = c.view * .08; scene.traverse(o => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m) m.needsUpdate = true; }); resize();
@@ -86,14 +86,14 @@ async function start() {
   const save = () => store.set('pos', JSON.stringify([+walker.x.toFixed(2), +walker.z.toFixed(2), +walker.heading.toFixed(3)]));
   document.addEventListener('visibilitychange', save); addEventListener('pagehide', save); setInterval(save, 5000);
 
-  const look = new THREE.Vector3(), where = $('#where'); let dist = 4.4, last = performance.now(), slow = 0, frames = 0, since = last, tick = 0, named = 0, smoothY = walker.y;
+  const look = new THREE.Vector3(), where = $('#where'); let dist = 4.4, last = performance.now(), slow = 0, frames = 0, since = last, tick = 0, named = 0, smoothY = walker.y, under = world.nearestRoad(walker.x, walker.z);
   const frame = (now: number) => {
     const real = (now - last) / 1000, dt = Math.min(.05, real); last = now; time.value += dt;
     const i = input.read(dt), s = Math.sin(input.yaw), c = Math.cos(input.yaw);
     walker.step(dt, { x: i.x * c - i.y * s, z: -i.x * s - i.y * c, run: i.run, jump: i.jump });
     if (i.y > .2 && Math.abs(i.x) > .1 && now / 1000 - input.lastLook > 1.2) input.yaw -= i.x * dt * .9;      // camera drifts round behind a turning walker
     smoothY = snap ? walker.y : smoothY + (walker.y - smoothY) * (1 - Math.exp(-(walker.grounded ? 14 : 40) * dt));
-    hero.root.position.set(walker.x, smoothY, walker.z); hero.root.rotation.y = walker.heading; hero.update(dt, walker.speed, walker.grounded, walker.vy, walker.wade);
+    if (tick % 6 === 0 || snap) under = world.nearestRoad(walker.x, walker.z); const off = Math.hypot(walker.x - under.x, walker.z - under.z); hero.root.position.set(walker.x, smoothY + (walker.y - world.heightAt(walker.x, walker.z) < .02 || !walker.grounded ? roadLift(off - under.w / 2, under.w / 2) : 0), walker.z); hero.root.rotation.y = walker.heading; hero.update(dt, walker.speed, walker.grounded, walker.vy, walker.wade);
 
     // third-person camera that stays out of walls and above the ground
     const cp = Math.cos(input.pitch), dx = Math.sin(input.yaw) * cp, dy = Math.sin(input.pitch), dz = Math.cos(input.yaw) * cp;
@@ -104,7 +104,7 @@ async function start() {
     camera.position.y = Math.max(camera.position.y, world.heightAt(camera.position.x, camera.position.z) + .3, world.waterAt(camera.position.x, camera.position.z) + .2);
     camera.lookAt(look); hero.root.visible = dist > .9; snap = false;
 
-    const Q = QUALITY[cur]; terrain.update(walker.x, walker.z, Q.view); houses.update(walker.x, walker.z, Q.view); trees.update(walker.x, walker.z, Q.trees); grass.update(walker.x, walker.z, Q.grass);
+    const Q = QUALITY[cur]; terrain.update(walker.x, walker.z, Q.view); houses.update(walker.x, walker.z, Q.view); trees.update(walker.x, walker.z, Q.trees); grass.update(walker.x, walker.z, Q.grass); roadside.update(walker.x, walker.z, Q.grass);
     sky.position.copy(camera.position);
     const t = 96 / (Q.shadow || 1024), sx = Math.round(walker.x / t) * t, sz = Math.round(walker.z / t) * t;                 // whole-texel steps stop shadow shimmer
     sun.target.position.set(sx, walker.y, sz); sun.position.copy(SUN).multiplyScalar(110).add(sun.target.position);

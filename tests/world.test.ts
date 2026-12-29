@@ -97,6 +97,10 @@ describe('the walker', () => {
   it('keeps the lane where the photos show it, between B-1755 and B-1775', () => {
     const r = world.nearestRoad(-173.6, -816); expect(Math.hypot(r.x + 173.6, r.z + 816)).toBeLessThan(1);
   });
+  it('knows paving from field, so no grass grows on the road', () => {
+    expect(world.onRoad(-173.6, -816)).toBe(true); expect(world.onRoad(-190, -845)).toBe(false);
+    const r = world.nearestRoad(200, -60); expect(world.onRoad(r.x, r.z)).toBe(true);
+  });
   it('stops at deep water', () => {
     const { n, grid, half } = meta; let deep = 0; for (let i = 0; i < n * n; i++) if (world.level[i] - world.h[i] > (world.level[deep] - world.h[deep] || 0)) deep = i;
     const x = (deep % n) * grid - half, z = Math.floor(deep / n) * grid - half, w = new Walker(world, x, z - 250); w.place(x, z - 250); let max = 0;
