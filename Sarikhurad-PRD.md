@@ -148,6 +148,10 @@ The coconut beside B-1775 stands in one line with the one at the junction (owner
 
 The player is a German Shepherd modelled after the owner's own dog (`src/player/dog.ts`), replacing the man. Walk, trot, gallop, jump, swim, sit after 5 s, panting after a run. Speeds and collisions are unchanged. The camera sits lower and rises over gates and hedges that would hide him. The photos are not in the repository.
 
+## Cars at B-1775 (29 Dec 2026)
+
+The owner named them: a white Toyota Etios under the shed and a black third-generation Honda Amaze in the parking. Both are modelled at their published sizes in `src/world/custom/cars.ts`; the tails follow the photos, the fronts are simpler because no photo shows them. Plates stay blank.
+
 ## Survey camera (development only)
 
 Opens only at `?survey=1`; a separate page (`survey.html`, `src/survey/`) built after the game by `vite.survey.config.ts`, so the game's own files are unchanged by it. It records GPS, a hand-corrected pin, game x/z, heading, pitch, roll, lens, floor, house code and note in a strip with a QR code below the picture. Nothing is uploaded: pictures go to the iPhone share sheet, progress stays in the phone's local storage, and the page's security policy blocks other servers. **Never commit survey pictures.** Read the details back with `python tools/read_survey.py photo.jpg`. Test: `node tests/survey.cjs <folder>` after a build. To remove it: delete `survey.html`, `src/survey/`, `vite.survey.config.ts`, `tools/read_survey.py`, `tests/survey.*`, the second half of the build script, the `qrcode-generator` package and the one-line script in `index.html`.

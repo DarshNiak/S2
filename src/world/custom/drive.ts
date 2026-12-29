@@ -1,3 +1,4 @@
+import { AMAZE, parkCar } from './cars';
 import * as THREE from 'three';
 import { foliage, leafBall } from '../trees';
 import { rng } from '../textures';
@@ -5,7 +6,7 @@ import type { House } from './kit';
 
 /**
  * Entrance of B-1775 from one survey photo taken inside the gate (29 Dec 2026): tiled drive between two low planter
- * walls, wire pergola, tiled parking floor with a dark saloon, tractor and cultivator beside the shed, lawn on the right.
+ * walls, wire pergola, tiled parking floor with the black Amaze, tractor and cultivator beside the shed, lawn on the right.
  * The camera spot was solved from the house front. Pots stand where their feet appear. Name and number plates stay blank.
  */
 export function drive(h: House, gy: (u: number, v: number) => number) {
@@ -73,12 +74,7 @@ export function drive(h: House, gy: (u: number, v: number) => number) {
   for (let i = 0; i < 7; i++) { const u = cu - .66 + i * .22, v = cv + (i % 2 ? .3 : .02), P = [[.66, 0], [.38, -.03], [.2, .02], [.06, .12]]; h.box(u - .04, u + .04, G + .44, G + .68, v - .03, v + .09, C); for (let k = 0; k < 3; k++) h.rod([u, G + P[k][0], v + P[k][1]], [u, G + P[k + 1][0], v + P[k + 1][1]], .022, C); }
   h.block(cu - .74, cu + .74, cv - .05, cv + .4, .7);
 
-  // ---- dark saloon at the back of the parking, tail towards the lane
-  const c0 = .95, c1 = 2.6, a = 9.6, b = 13.7, B = 0x1c1e22, GLASS = 0x3a444a;
-  h.box(c0, c1, .24, .56, a, b, B); h.box(c0, c1, .56, .9, a, b, B, [c0 + .08, c1 - .08, a + .08, b - .12]); h.box(c0 + .1, c1 - .1, .9, 1.36, a + .5, b - 1.05, GLASS, [c0 + .28, c1 - .28, a + 1.05, b - 1.75]); h.box(c0 + .27, c1 - .27, 1.355, 1.41, a + 1, b - 1.7, B);
-  for (const u of [c0 + .06, c1 - .36]) h.box(u, u + .3, .64, .76, a + .01, a + .06, 0x9c1c1c); h.box(1.55, 2, .52, .63, a - .015, a + .01, 0xc8cac8);
-  for (const u of [c0 + .1, c1 - .1]) for (const v of [a + .8, b - .8]) solid(new THREE.CylinderGeometry(.3, .3, .2, 16).rotateZ(Math.PI / 2), 0x18191a, u, .31, v);
-  h.block(c0, c1, a, b, 1.4);
+  parkCar(h, AMAZE, 1.775, 0, 9.6);         // the black Amaze at the back of the parking, tail towards the lane
 
   const m = new THREE.InstancedMesh(leafBall(1, 34, .5, 51, 1.6), foliage(), leaves.length); leaves.forEach((q, i) => { m.setMatrixAt(i, q); m.setColorAt(i, tint[i]); }); m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); h.group.add(m);
 }

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Building, World } from '../data';
 import { palmParts } from '../trees';
+import { ETIOS, parkCar } from './cars';
 import { drive } from './drive';
 import { farm } from './farm';
 import { House } from './kit';
@@ -99,13 +100,7 @@ export function b1775(world: World, b: Building): THREE.Group {
   for (let i = 0; i <= 8; i++) { const v = -1 + i * .915, a = -4.3 + (U + 4.3) * i / 8; h.quad([[a, shed(a) - .06, v], [.6, shed(.6) - .06, v], [.6, shed(.6) - .06, v + .06], [a, shed(a) - .06, v + .06]], WOOD); h.quad([[a, shed(a) - .12, v], [.6, shed(.6) - .12, v], [.6, shed(.6), v], [a, shed(a), v]], WOOD); }
   for (const [u, v] of [[-4.2, -.9], [-.12, -.95], [-3.6, 3], [-3, 6.2], [-1.6, 6.2]]) { h.box(u, u + .07, -.8, 1.35, v, v + .07, IRON); h.box(u, u + .07, 1.35, shed(u), v, v + .07, WOOD); }
   h.box(-4.3, -.1, -1, -.06, -1, 6.4, 0x8a7a63); h.floor(-4.3, -.1, -1, 6.4, -.06);
-  // parked white saloon, tail towards the lane
-  const c0 = -3.35, c1 = -1.68, body = 0xe9ebec, glass = 0x2a3238, g = -.06;
-  h.box(c0, c1, g + .24, g + .86, .3, 4.45, body, [c0 + .05, c1 - .05, .34, 4.4]); h.box(c0 + .1, c1 - .1, g + .86, g + 1.36, .85, 3.35, glass, [c0 + .28, c1 - .28, 1.5, 2.75]); h.box(c0 + .27, c1 - .27, g + 1.355, g + 1.42, 1.45, 2.8, body);
-  for (const u of [c0 + .04, c1 - .34]) h.box(u, u + .3, g + .55, g + .8, .28, .34, 0xa3231f);
-  h.box(c0 + .02, c1 - .02, g + .24, g + .42, .24, .5, body);
-  for (const u of [c0 + .08, c1 - .08]) for (const v of [1.05, 3.65]) h.mesh(new THREE.CylinderGeometry(.3, .3, .2, 16).rotateZ(Math.PI / 2), black, u, g + .3, v);
-  h.block(c0, c1, .3, 4.45, 1.4);
+  parkCar(h, ETIOS, -2.515, -.06, .3);      // the white Etios in the shed, tail towards the lane
 
   // ---- hedge, gate and palm at the lane
   const gy = (u: number, v: number) => world.heightAt(...h.at(u, v)) - h.y0;
