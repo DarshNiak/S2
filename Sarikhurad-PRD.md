@@ -49,7 +49,7 @@ Everything is baked by `tools/fetch_sources.py` and `tools/build_world.py` into 
 | Trees | 25,689 | Meta/WRI 1 m canopy height | One per detected crown, real height. **Species is a guess** |
 | Terrain | 5 m grid | Copernicus GLO-30 | 30 m source with trees and roofs subtracted; small bumps are not reliable |
 | Ground colour | 2 m texture | Sentinel-2, same date | Real colour at 10 m detail |
-| Place names | 5 pins inside the map | Overture Places | Unverified; pins can be off by tens of metres |
+| Place names | 6 pins inside the map | Overture Places | Unverified; pins can be off by tens of metres |
 | Paint, doors, windows, roof type, porches, water tanks | All houses | None | **Invented** |
 
 Not usable: Google Maps, Google Earth and Street View imagery or 3D models. Their terms do not allow extracting them into a game.
