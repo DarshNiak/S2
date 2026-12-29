@@ -136,7 +136,7 @@ You decide. Suggested checklist, walked on your own phone:
 
 ## Lane beside B-1775 (survey photos, Dec 2026)
 
-First two pictures from the Survey camera on a real iPhone. Camera spots were solved from the gate pillars, corner palm, poles and transformer; raw GPS was about 1 to 3 m off. They fixed the hedge line and its fence, the farm gate, the concrete strip, both iron poles, the overhead cable, six teaks and the lane's line towards B-1755. The main gate keeps one leaf open so players can enter, although it is closed in the picture.
+First two pictures from the Survey camera on a real iPhone. Camera spots were solved from the gate pillars, corner palm, poles and transformer; raw GPS was about 3 to 4 m off. They fixed the hedge line and its fence, the farm gate, the concrete strip, both iron poles, the overhead cable, six teaks and the lane's line towards B-1755. The main gate keeps one leaf open so players can enter, although it is closed in the picture.
 
 ## Survey camera (development only)
 
