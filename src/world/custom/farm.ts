@@ -44,7 +44,9 @@ export function farm(world: World, h: House): THREE.Group {
   // the far side of the lane, and wild growth beyond the main road
   const OLIVE = [0x8c9c78, 0x7c9068, 0x98a080, 0x6c8058], wild = (p: number[][], hh: number, r: number, seed: number) => h.thicket(p.map(q => L(q[0], q[1])), hh, r, OLIVE, seed);
   const FRESH = [0x9cc878, 0x84b464, 0xb0cc88, 0x74a058, 0x98a880];
-  hedge([-178.6, -824], [-177.5, -832], 1.3, 1, FRESH, 9); hedge([-177.5, -832], [-176.6, -840], 1.3, 1, FRESH, 6); hedge([-176.6, -840], [-174.9, -846.5], 1.25, 1, FRESH, 10); hedge([-174.9, -846.5], [-174.8, -852.5], 1.2, 1, OLIVE, 7); wild([[-174.9, -853], [-176.4, -856]], 1.3, .8, 21);
+  // the hedge follows the lane: always the same distance from its middle, so it can never stand on the paving
+  const west = (z: number, off: number) => { const r = world.nearestRoad(-174.5, z), s = Math.sign(Math.cos(r.ang)) || 1; return [r.x - Math.cos(r.ang) * off * s, r.z + Math.sin(r.ang) * off * s]; }, cuts = [-824, -831.5, -839, -846.5, -853.5];
+  for (let i = 0; i < 4; i++) hedge(west(cuts[i], 2.65), west(cuts[i + 1], 2.65), 1.27, 1, FRESH, [9, 6, 10, 7][i]); wild([west(-853.8, 2.85), west(-855, 3.4), [-177.4, -856.6]], 1.25, .75, 21);
   wild([[-179.5, -868], [-174.5, -868.6]], 2, 1.2, 22); wild([[-170.6, -867.8], [-165.2, -867.9]], 1.1, .75, 23); wild([[-161.2, -868.2], [-157, -868.4], [-150, -869.4]], 2.2, 1.35, 24);
 
   // ---- fence in front of the lane hedge: old concrete posts, barbed wire, green net on the far part

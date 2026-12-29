@@ -94,6 +94,10 @@ describe('the walker', () => {
     expect(walk(8.8, -8, 8.8, -3)).toBeGreaterThan(1.5);     // closed gate leaf stops you
     expect(walk(11, 7, 7, 7)).toBeGreaterThan(1);            // side wall stops you
   });
+  it('the hedge across the lane keeps to the roadside all the way', async () => {
+    const walk = await visit('B-1775', 0, 0, 1, 0);
+    for (let z = -826; z > -855; z -= 2) { const r = world.nearestRoad(-174.5, z); expect(walk(r.x + 1, -r.z, r.x - 1.4, -r.z)).toBeLessThan(.15); expect(walk(r.x, -r.z, r.x - 4, -r.z)).toBeGreaterThan(1.2); }
+  });
   it('B-1775 entrance: walk in from the lane between the planter walls to the parked car, not over the walls', async () => {
     const [nx, nz, sx, sz] = world.buildings.find(q => codeOf(q) === 'B-1775')!.pts.slice(4, 8), l = Math.hypot(sx - nx, sz - nz), ux = (sx - nx) / l, uz = (sz - nz) / l;
     const walk = await visit('B-1775', sx - ux * 6.6, sz - uz * 6.6, ux, uz);
