@@ -142,6 +142,8 @@ First two pictures from the Survey camera on a real iPhone. Camera spots were so
 
 One picture inside the gate gave the tiled drive, planter walls and pots, wire pergola, tiled parking with a dark car, clear shed roof, tractor, cultivator and lawn (`src/world/custom/drive.ts`). Two pictures from the gate gave the mango and teak trees across the lane. The left planter wall runs into the left gate pillar, as the owner pointed out, and the pergola rests on the two gate pillars (front photo). Guesses: everything on the lawn beyond the picture edge, plate texts (left blank on purpose). Open: the height and line of the thick cable over the lane.
 
+The coconut beside B-1775 stands in one line with the one at the junction (owner, 29 Dec 2026).
+
 ## Survey camera (development only)
 
 Opens only at `?survey=1`; a separate page (`survey.html`, `src/survey/`) built after the game by `vite.survey.config.ts`, so the game's own files are unchanged by it. It records GPS, a hand-corrected pin, game x/z, heading, pitch, roll, lens, floor, house code and note in a strip with a QR code below the picture. Nothing is uploaded: pictures go to the iPhone share sheet, progress stays in the phone's local storage, and the page's security policy blocks other servers. **Never commit survey pictures.** Read the details back with `python tools/read_survey.py photo.jpg`. Test: `node tests/survey.cjs <folder>` after a build. To remove it: delete `survey.html`, `src/survey/`, `vite.survey.config.ts`, `tools/read_survey.py`, `tests/survey.*`, the second half of the build script, the `qrcode-generator` package and the one-line script in `index.html`.

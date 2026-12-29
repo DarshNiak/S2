@@ -130,12 +130,12 @@ export function b1775(world: World, b: Building): THREE.Group {
     const e = [-10.15, -10.05, -10.3, -10.1, -10.25, -9.95, -10.2, -10.05, -9.9]; for (let i = 0; i < 8; i++) { const u = -.75 + i * .54, w = u + .54; for (let j = 0; j < 3; j++) { const V = (q: number, k: number) => -7 + (e[q] + 7) * k / 3, p = [[u, V(i, j + 1)], [w, V(i + 1, j + 1)], [w, V(i + 1, j)], [u, V(i, j)]]; h.quad(p.map(([a, b]) => [a, gy(a, b) + .15, b]), 0x94826c, 'plaster'); } }
   }
   drive(h, gy);
-  // coconut palm: foot and crown both located from the photos
-  const palm = palmParts(), [px, pz] = h.at(-5.9, -2.3), [tx, tz] = h.at(-4.1, -4.1), H = 11.8, foot = world.heightAt(px, pz) - .1;
-  const sx = (tx - px) / .9 - .5, sz = (tz - pz) / .9;
-  palm[0].matrix.set(H, 0, 0, px + sx * .9, 0, H, 0, foot, 0, 0, H, pz + sz * .9, 0, 0, 0, 1);      // crown stays level
-  palm[1].matrix.set(H, sx, 0, px, 0, H, 0, foot, 0, sz, H, pz, 0, 0, 0, 1);                        // trunk leans
+  // coconut palm: in line with the one at the junction, 6 m out from the house front (the owner's word; two photos say 5 to 6 m)
+  const palm = palmParts(), [px, pz] = h.at(-6.1, -6), [tx, tz] = h.at(-4.9, -6.2), H = 10, C = 7, T = 7.5, foot = world.heightAt(px, pz) - .1;
+  const sx = (tx - px) / .9 - .33, sz = (tz - pz) / .9;
+  palm[0].matrix.set(C, 0, 0, px + sx * .9, 0, C, 0, foot + (H - C) * .9, 0, 0, C, pz + sz * .9, 0, 0, 0, 1);      // crown stays level
+  palm[1].matrix.set(T, sx, 0, px, 0, H, 0, foot, 0, sz, T, pz, 0, 0, 0, 1);                        // trunk leans
   for (const o of palm) { o.matrixAutoUpdate = false; o.frustumCulled = false; h.group.add(o); }
-  h.block(-6.05, -5.75, -2.45, -2.15, 4);
+  h.block(-6.25, -5.95, -6.15, -5.85, 4);
   return h.finish();
 }
