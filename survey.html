@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="robots" content="noindex" /><meta name="theme-color" content="#14261b" />
+  <!-- photos can only stay on the phone: this page is not allowed to talk to any other server -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob: mediastream:; connect-src 'self'; style-src 'self' 'unsafe-inline'; form-action 'none'" />
+  <title>Survey camera</title>
+  <script type="module" crossorigin src="./assets/survey-BmgyLIaE.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/survey-k_kXsp1W.css">
+</head>
+<body>
+  <section id="start" class="screen on">
+    <h1>Survey camera</h1>
+    <p>For measuring real houses in Sarikhurad. Photos stay on this phone. Nothing is uploaded.</p>
+    <ul id="perms"><li data-p="camera">Camera</li><li data-p="location">Location</li><li data-p="motion">Motion and compass</li></ul>
+    <div id="permhelp" role="alert"></div>
+    <button id="begin" class="main" disabled>Loading map…</button><button id="anyway" hidden>Continue without them</button>
+  </section>
+
+  <section id="place" class="screen">
+    <div class="mapbox"><canvas id="map"></canvas><div id="gps" class="chip"></div><div id="mapbtns"><button id="togps" aria-label="Move pin to GPS">Pin to GPS</button><button id="tohouse">Show house</button></div></div>
+    <div class="panel">
+      <p id="placewarn" class="warn" hidden></p>
+      <div class="line"><label class="grow">House code <input id="code" placeholder="B-1775" autocapitalize="characters" autocomplete="off" spellcheck="false" /></label><span id="progress"></span></div>
+      <div id="shots" class="chips" role="group" aria-label="Which picture"></div>
+      <p id="shothelp" class="hint"></p>
+      <div id="floors" class="seg" role="group" aria-label="Floor you stand on"></div>
+      <label>Note <input id="note" maxlength="120" placeholder="Optional" autocomplete="off" /></label>
+      <div class="line act"><button id="opencam" class="main grow">Open camera</button><button id="opennative" class="grow">Use iPhone Camera</button></div>
+    </div>
+  </section>
+
+  <section id="cam" class="screen dark">
+    <div class="view"><video id="video" playsinline muted autoplay></video><div id="level"></div><div id="hud" class="chip"></div></div>
+    <div class="controls"><p id="camwarn" class="warn" hidden></p><p id="camshot" class="hint"></p>
+      <div class="line"><button id="camback">Back</button><button id="shutter" aria-label="Take picture"></button><select id="lens" aria-label="Lens"></select></div></div>
+  </section>
+
+  <section id="native" class="screen">
+    <h2>Use the iPhone Camera app</h2>
+    <div id="nhud" class="big"></div><p id="nwarn" class="warn" hidden></p>
+    <ol><li>Stand on the spot and aim the phone exactly as for the photo.</li><li>Press <b>Lock details</b>.</li><li>Without moving, open the Camera app and take the photo (0.5x or 1x).</li><li>Come back here and press <b>Add details to my photo</b>.</li></ol>
+    <button id="lock" class="main">Lock details</button><p id="locked" class="hint"></p>
+    <div id="after" hidden><label class="btn main">Add details to my photo<input id="pick" type="file" accept="image/*" /></label><button id="card">Save details card only</button></div>
+    <button id="nback">Back</button>
+  </section>
+
+  <section id="review" class="screen">
+    <div class="shot"><img id="result" alt="Picture with details strip" /></div>
+    <div class="side"><h2 id="rtitle">Check the picture</h2><p id="rwarn" class="warn" hidden></p><p id="rinfo" class="hint"></p>
+    <button id="save" class="main">Save to Photos</button><div class="line"><button id="retake" class="grow">Take again</button><button id="next" class="grow" hidden>Next picture</button></div></div>
+  </section>
+  <div id="busy" hidden>Making the picture…</div>
+</body>
+</html>
