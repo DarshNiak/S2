@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import type { Building, World } from '../data';
 import { palmParts } from '../trees';
+import { drive } from './drive';
 import { farm } from './farm';
 import { House } from './kit';
 
 /**
- * B-1775, from two photos (Dec 2026). Positions were solved from both photos together, so the front and the
+ * B-1775, from two photos (Dec 2026); the entrance is in drive.ts. Positions were solved from both photos together, so the front and the
  * parts of the sides that are visible are measured. NOT seen, therefore plain: the back wall, the rooms inside.
  * The satellite outline is house + car shed; the house itself is 6.6 m wide and 15.9 m deep and faces west.
  */
@@ -13,7 +14,7 @@ export function b1775(world: World, b: Building): THREE.Group {
   const W = 6.6, D = 15.9, [nwx, nwz, swx, swz] = [b.pts[4], b.pts[5], b.pts[6], b.pts[7]], l = Math.hypot(swx - nwx, swz - nwz), ux = (swx - nwx) / l, uz = (swz - nwz) / l;
   const h = new House(world, b, swx - ux * W, swz - uz * W, ux, uz, W, D);
   b.h = 9.3;
-  const MINT = 0xcdd6c8, ROUGH = 0xd6d2bd, BLUE = 0x7e889c, WHITE = 0xe2e3e6, DARK = 0x4a4744, GREY = 0x8d9096, FLOOR = 0x9b968c, SHADE = 0x77796f, TIN = 0xb9bcb8, IRON = 0x24282a, RUST = 0x7a5344, t = .22;
+  const MINT = 0xcdd6c8, ROUGH = 0xd6d2bd, BLUE = 0x7e889c, WHITE = 0xe2e3e6, DARK = 0x4a4744, GREY = 0x8d9096, FLOOR = 0x9b968c, SHADE = 0x77796f, TIN = 0xb9bcb8, IRON = 0x24282a, t = .22;
 
   // ---- open parking under the house
   h.box(-.1, W, -1, 0, 0, D, FLOOR); h.floor(-.1, W, 0, D, 0);
@@ -42,8 +43,9 @@ export function b1775(world: World, b: Building): THREE.Group {
   h.wall('u', t, W - t, 2.5, 5.0, 2.6, 2.75, DARK); h.box(t, W - t, 4.6, 4.95, t, 2.6, SHADE); h.wall('v', t, 2.6, 2.98, 4.6, t, t + .03, 0x6d6f66, [slot]); h.box(W - t - .03, W - t, 2.98, 4.6, t, 2.6, 0x6d6f66); h.box(t, W - t, 2.5, 2.96, t, 2.6, FLOOR);
   for (const [u, w, y, hh, c] of [[1, .9, 2.55, 2, 0x5b3a25], [2.6, .8, 3.3, 1, 0x20262a], [4.2, .8, 3.3, 1, 0x20262a], [5.3, .8, 3.3, 1, 0x20262a]]) h.box(u, u + w, y, y + hh, 2.55, 2.6, c);
   h.railing(.36, 3.12, 2.98, .78, .06, 3); h.railing(3.52, 6.31, 2.98, .78, .06, 3);
-  h.quad([[-.35, 4.44, -.85], [7, 4.4, -.85], [7, 4.66, .02], [-.35, 4.66, .02]], TIN); h.quad([[-.35, 4.65, .02], [7, 4.65, .02], [7, 4.39, -.85], [-.35, 4.43, -.85]], 0x8f928e);
+  h.quad([[-.35, 4.44, -.72], [7, 4.4, -.72], [7, 4.66, .02], [-.35, 4.66, .02]], TIN); h.quad([[-.35, 4.65, .02], [7, 4.65, .02], [7, 4.39, -.72], [-.35, 4.43, -.72]], 0xc4c2b0);
 
+  for (let i = 0; i < 9; i++) { const u = -.2 + i * .85; h.rod([u, 4.4, -.68], [u, 4.6, 0], .014, IRON); } h.rod([-.35, 4.42, -.7], [7, 4.38, -.7], .014, IRON);      // struts under the sheet
   // ---- second floor: blue tower with the white frame
   h.wall('u', 0, 3.42, 4.72, 9.35, 0, t, MINT, [[.75, 2.35, 5.75, 7.57]]);
   h.wall('u', -.09, 3.42, 4.72, 8.45, -.07, 0, BLUE, [[.6, 2.55, 4.72, 7.7]]);
@@ -87,10 +89,15 @@ export function b1775(world: World, b: Building): THREE.Group {
 
   // ---- car shed on the left
   const shed = (u: number) => 2.12 + (u + 4.3) * .055;
-  const B = 6.4, U = -3.1;      // rear corner of the roof, from the balcony photo
-  h.quad([[U, shed(U), B], [.6, shed(.6), B], [.6, shed(.6), -1], [-4.3, shed(-4.3), -1]], 0xaeb0aa); h.quad([[-4.3, shed(-4.3) - .02, -1], [.6, shed(.6) - .02, -1], [.6, shed(.6) - .02, B], [U, shed(U) - .02, B]], 0x9a9688);
-  for (let i = 0; i <= 8; i++) { const v = -1 + i * .915, a = -4.3 + (U + 4.3) * i / 8; h.quad([[a, shed(a) - .06, v], [.6, shed(.6) - .06, v], [.6, shed(.6) - .06, v + .06], [a, shed(a) - .06, v + .06]], RUST); h.quad([[a, shed(a) - .12, v], [.6, shed(.6) - .12, v], [.6, shed(.6), v], [a, shed(a), v]], RUST); }
-  for (const [u, v] of [[-4.2, -.9], [-2.6, -.9], [-3.6, 3], [-3, 6.2], [-1.6, 6.2]]) h.box(u, u + .06, -.8, shed(u), v, v + .06, IRON);
+  const WOOD = 0x8a5a34, B = 6.4, U = -3.1;      // rear corner of the roof, from the balcony photo
+  {      // milky clear sheet, bright from below
+    const g = new THREE.BufferGeometry(), q = [[-4.4, -1.1], [.6, -1.1], [.6, B], [U, B]].map(([u, v]) => { const [x, z] = h.at(u, v); return [x, h.y0 + shed(u), z]; });
+    g.setAttribute('position', new THREE.Float32BufferAttribute(q.flat(), 3)); g.setIndex([0, 2, 1, 0, 3, 2]); g.computeVertexNormals();
+    h.group.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0xc8ced2, emissive: 0x7c8488, transparent: true, opacity: .85, side: THREE.DoubleSide, depthWrite: false })));
+    for (const k of [0, .25, .5, .75, 1]) { const a = [-4.3 + 4.75 * k, -1], b = [U + (.45 - U) * k, B]; h.rod([a[0], shed(a[0]) - .05, a[1]], [b[0], shed(b[0]) - .05, b[1]], .025, WOOD); }
+  }
+  for (let i = 0; i <= 8; i++) { const v = -1 + i * .915, a = -4.3 + (U + 4.3) * i / 8; h.quad([[a, shed(a) - .06, v], [.6, shed(.6) - .06, v], [.6, shed(.6) - .06, v + .06], [a, shed(a) - .06, v + .06]], WOOD); h.quad([[a, shed(a) - .12, v], [.6, shed(.6) - .12, v], [.6, shed(.6), v], [a, shed(a), v]], WOOD); }
+  for (const [u, v] of [[-4.2, -.9], [-.12, -.95], [-3.6, 3], [-3, 6.2], [-1.6, 6.2]]) { h.box(u, u + .07, -.8, 1.35, v, v + .07, IRON); h.box(u, u + .07, 1.35, shed(u), v, v + .07, WOOD); }
   h.box(-4.3, -.1, -1, -.06, -1, 6.4, 0x8a7a63); h.floor(-4.3, -.1, -1, 6.4, -.06);
   // parked white saloon, tail towards the lane
   const c0 = -3.35, c1 = -1.68, body = 0xe9ebec, glass = 0x2a3238, g = -.06;
@@ -122,7 +129,7 @@ export function b1775(world: World, b: Building): THREE.Group {
   {      // rough concrete strip from the gate to the lane
     const e = [-10.15, -10.05, -10.3, -10.1, -10.25, -9.95, -10.2, -10.05, -9.9]; for (let i = 0; i < 8; i++) { const u = -.75 + i * .54, w = u + .54; for (let j = 0; j < 3; j++) { const V = (q: number, k: number) => -7 + (e[q] + 7) * k / 3, p = [[u, V(i, j + 1)], [w, V(i + 1, j + 1)], [w, V(i + 1, j)], [u, V(i, j)]]; h.quad(p.map(([a, b]) => [a, gy(a, b) + .15, b]), 0x94826c, 'plaster'); } }
   }
-  for (let i = 0; i < 9; i++) { const v = -7 + i * .8, a = gy(1.1, v), e = gy(1.1, v + .8); h.quad([[0, a + .05, v], [2.5, a + .05, v], [2.5, e + .05, v + .8], [0, e + .05, v + .8]], 0xa39c8e); }   // drive
+  drive(h, gy);
   // coconut palm: foot and crown both located from the photos
   const palm = palmParts(), [px, pz] = h.at(-5.9, -2.3), [tx, tz] = h.at(-4.1, -4.1), H = 11.8, foot = world.heightAt(px, pz) - .1;
   const sx = (tx - px) / .9 - .5, sz = (tz - pz) / .9;

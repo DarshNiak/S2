@@ -139,6 +139,11 @@ export class House {
   mesh(g: THREE.BufferGeometry, m: THREE.Material, u: number, y: number, v: number, turn = 0) {
     const o = new THREE.Mesh(g, m), [x, z] = this.at(u, v); o.position.set(x, this.y0 + y, z); o.rotation.y = Math.atan2(-this.uz, this.ux) + turn; o.castShadow = o.receiveShadow = true; this.group.add(o); return o;
   }
+  /** Small plain part; all of them, and the round bars, end up in one mesh. */
+  solid(g: THREE.BufferGeometry, color: RGB, u: number, y: number, v: number) {
+    const [x, z] = this.at(u, v), c = new THREE.Color(color), n = g.attributes.position.count; if (!g.index) g.setIndex(Array.from({ length: n }, (_, i) => i));
+    g.rotateY(Math.atan2(-this.uz, this.ux)).translate(x, this.y0 + y, z); g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n * 3 }, (_, i) => [c.r, c.g, c.b][i % 3]), 3)); this.rods.push(g);
+  }
   /** Round bar between two plan points [u, y, v]. */
   rod(a: number[], b: number[], r: number, color: RGB) {
     const A = new THREE.Vector3(...this.P(a[0], a[1], a[2]) as [number, number, number]), B = new THREE.Vector3(...this.P(b[0], b[1], b[2]) as [number, number, number]), g = new THREE.CylinderGeometry(r, r, A.distanceTo(B), r > .012 ? 6 : 3, 1, true);
@@ -196,7 +201,7 @@ export class House {
       const m = new THREE.Mesh(g, shared()[skin]); m.castShadow = m.receiveShadow = true; this.group.add(m);
     }
     for (const p of this.glass) this.group.add(new THREE.Mesh(p, shared().glass));
-    if (this.rods.length) { const m = new THREE.Mesh(mergeGeometries(this.rods)!, new THREE.MeshLambertMaterial({ vertexColors: true })); m.castShadow = true; this.group.add(m); }
+    if (this.rods.length) { const m = new THREE.Mesh(mergeGeometries(this.rods)!, new THREE.MeshLambertMaterial({ vertexColors: true })); m.castShadow = m.receiveShadow = true; this.group.add(m); }
     return this.group;
   }
 }

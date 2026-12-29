@@ -94,6 +94,12 @@ describe('the walker', () => {
     expect(walk(8.8, -8, 8.8, -3)).toBeGreaterThan(1.5);     // closed gate leaf stops you
     expect(walk(11, 7, 7, 7)).toBeGreaterThan(1);            // side wall stops you
   });
+  it('B-1775 entrance: walk in from the lane between the planter walls to the parked car, not over the walls', async () => {
+    const [nx, nz, sx, sz] = world.buildings.find(q => codeOf(q) === 'B-1775')!.pts.slice(4, 8), l = Math.hypot(sx - nx, sz - nz), ux = (sx - nx) / l, uz = (sz - nz) / l;
+    const walk = await visit('B-1775', sx - ux * 6.6, sz - uz * 6.6, ux, uz);
+    expect(walk(1, -9.5, 1.05, -5)).toBeLessThan(.4); expect(walk(1.5, -5, 1.6, 8.5)).toBeLessThan(.4);
+    expect(walk(1.7, -4, 5, -4)).toBeGreaterThan(1.5); expect(walk(1.7, -4, -2, -4)).toBeGreaterThan(1.5);
+  });
   it('keeps the lane where the photos show it, between B-1755 and B-1775', () => {
     const r = world.nearestRoad(-174.9, -816); expect(Math.hypot(r.x + 174.9, r.z + 816)).toBeLessThan(1);      // moved 1.3 m west by the survey photos of 29 Dec 2026
   });

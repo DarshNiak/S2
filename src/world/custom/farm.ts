@@ -54,17 +54,18 @@ export function farm(world: World, h: House): THREE.Group {
   { const pos: number[] = [], idx: number[] = []; for (let i = 0; i <= 10; i++) { const k = .2 + i * .08, [x, z] = F(k, -.03); pos.push(x, gy(x, z), z, x, gy(x, z) + 1.02 + .06 * Math.sin(i * 2.3), z); if (i) idx.push(i * 2 - 2, i * 2, i * 2 - 1, i * 2 - 1, i * 2, i * 2 + 1); }
     const n = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); n.setIndex(idx); n.computeVertexNormals(); g.add(new THREE.Mesh(n, new THREE.MeshLambertMaterial({ color: 0x1f4f3a, transparent: true, opacity: .55, side: THREE.DoubleSide, depthWrite: false }))); }
 
+  const block = (x: number, z: number, w: number, hh: number) => { const [u, v] = L(x, z); h.block(u - w, u + w, v - w, v + w, hh); };
   // ---- plants: each bush is a few leafy lobes over a dark core
   const balls: THREE.Matrix4[] = [], tint: THREE.Color[] = [], teak: THREE.Matrix4[] = [], teakTint: THREE.Color[] = [], guava: THREE.Matrix4[] = [], cores: THREE.Matrix4[] = [], stems: THREE.Matrix4[] = [], stars: THREE.Matrix4[] = [], starTint: THREE.Color[] = [], r = rng(41);
   const put = (list: THREE.Matrix4[], x: number, y: number, z: number, w: number, hh: number) => list.push(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), r() * 6.283), new THREE.Vector3(w, hh, w)));
   type Lobe = [x: number, y: number, z: number, w: number, hh: number, yellow: number]; let lobes: Lobe[] = [];
   const lobe = (x: number, y: number, z: number, w: number, hh: number, yellow = 0) => { lobes.push([x, y, z, w, hh, yellow]); put(balls, x, y, z, w, hh); const v = .85 + r() * .3; tint.push(new THREE.Color(v * (.6 + yellow * .8), v * (.72 + yellow * .55), v * .66)); if (w > .3) put(cores, x, y, z, w * .6, hh * .6); };
   // leaf stars over the outside of the lobes, about one hand apart, facing out and up
-  const dress = () => {
-    for (const [i, [x, y, z, w, hh, yellow]] of lobes.entries()) for (let k = 0, n = Math.round(3.4 * Math.PI * w * (w + hh) / .062); k < n; k++) {
+  const dress = (big = 1) => {
+    for (const [i, [x, y, z, w, hh, yellow]] of lobes.entries()) for (let k = 0, n = Math.round(3.4 * Math.PI * w * (w + hh) / .062 / big / big); k < n; k++) {
       const v = 1 - 1.65 * (k + .5) / n, a = k * 2.4 + i, s = Math.sqrt(1 - v * v), N = new THREE.Vector3(Math.cos(a) * s, v, Math.sin(a) * s), f = .84 + r() * r() * .5, P = new THREE.Vector3(x + N.x * w * f, y + v * hh * f, z + N.z * w * f);
       if (lobes.some((o, j) => j !== i && ((P.x - o[0]) / o[3]) ** 2 + ((P.y - o[1]) / o[4]) ** 2 + ((P.z - o[2]) / o[3]) ** 2 < .8)) continue;
-      const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(N.x + (r() - .5) * .5, Math.max(.15, v) + .55, N.z + (r() - .5) * .5).normalize()).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), r() * 6.28)), e = .17 + r() * .09;
+      const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(N.x + (r() - .5) * .5, Math.max(.15, v) + .55, N.z + (r() - .5) * .5).normalize()).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), r() * 6.28)), e = (.17 + r() * .09) * big;
       stars.push(new THREE.Matrix4().compose(P, q, new THREE.Vector3(e, e, e))); const l = (.5 + .5 * (v + .65) / 1.65) * (.75 + r() * .5), fresh = r() < .02 + yellow * .55, m = r();
       starTint.push(fresh ? new THREE.Color((.24 + m * .12) * l, (.31 + m * .06) * l, .06 * l) : new THREE.Color((.15 + m * .05) * l, .235 * l, (.09 - m * .03) * l));
     }
@@ -76,12 +77,18 @@ export function farm(world: World, h: House): THREE.Group {
     for (let i = 0, n = 8; i < n; i++) { const a = i * 6.283 / n + r() * .7, k = .42 + r() * .3, s = .34 + r() * .16; lobe(x + Math.cos(a) * R * k, b + H * (.28 + r() * .26), z + Math.sin(a) * R * k, R * s, H * (.2 + r() * .1), r() < .5 ? y : 0); }
     dress();
   }
+  // dark mango growth behind the lane hedge, leafy right down to it (survey photos from the gate)
+  for (const [x, z, H, R] of [[-182.2, -831.8, 11, 3.2], [-180.6, -836.6, 9, 2.7], [-182.2, -841.5, 11.5, 3.2], [-180.2, -845.4, 8, 2.5], [-183, -849.5, 10, 3.1]]) {
+    const b = gy(x, z); stem(x, b, z, .18, H * .6);
+    for (let i = 0; i < 13; i++) { const a = i * 2.4 + r(), k = i < 11 ? .62 : .15; lobe(x + Math.cos(a) * R * k, b + H * (.13 + .062 * i), z + Math.sin(a) * R * k, R * (.5 + r() * .12), H * .14); }
+    dress(2.1); block(x, z, .3, 6);
+  }
   for (const [x, z, H, R, y = 0] of SAPLING) { const b = gy(x, z); stem(x, b, z, .025, H * .7); lobe(x, b + H * .74, z, R, H * .27, y); dress(); }
   for (const [x, z, H, R] of [[-155.6, -840.9, 2.9, .9], [-157, -841.3, 2.5, .8], [-154.4, -841.4, 2.3, .75], [-152.5, -841.2, 1.5, .5]]) { const b = gy(x, z); stem(x, b, z, .05, H * .6); put(guava, x, b + H * .55, z, R, H * .47); put(cores, x, b + H * .5, z, R * .6, H * .38); }      // guava by the house wall
-  const TEAK = [[-179.2, -853.9, 15.5, 3], [-177.2, -856.2, 9.6, 2.5], [-179.4, -849.6, 16.5, 2.8], [-176.2, -853.6, 12.5, 2.6], [-176.9, -848.6, 14, 2.9], [-177.3, -845.6, 13.5, 2.9]], shoots: THREE.Matrix4[] = [], shootTint: THREE.Color[] = [];
+  const TEAK = [[-179.2, -853.9, 15.5, 3], [-177.2, -856.2, 9.6, 2.5], [-179.4, -849.6, 16.5, 2.8], [-176.2, -853.6, 12.5, 2.6], [-176.9, -848.6, 14, 2.9], [-177.3, -845.6, 13.5, 2.9], [-177.6, -842.3, 13, 2.8], [-177.8, -835.8, 11.5, 2.2]], shoots: THREE.Matrix4[] = [], shootTint: THREE.Color[] = [];
   // teaks across the lane, tall and gappy with big yellowing leaves
   for (const [x, z, H, R] of TEAK) {
-    const b = gy(x, z); stem(x, b, z, .2, H * .9);
+    const b = gy(x, z); stem(x, b, z, .15, H * .9);
     for (let i = 0, n = Math.round(H * 2); i < n; i++) { const k = (i + r() * .8) / n, a = i * 2.4 + r(), s = R * (.36 - .1 * k) * (.7 + r() * .7), o = R * (1.05 - k * .62) * Math.sqrt(r()) * 1.15; put(teak, x + Math.cos(a) * o, b + H * (.24 + .74 * k), z + Math.sin(a) * o, s, s * .8); const v = .42 + .4 * k + r() * .2; teakTint.push(new THREE.Color(v * .95, v * .95, v * .72));
       const [cx, cy, cz] = [x + Math.cos(a) * o, b + H * (.24 + .74 * k), z + Math.sin(a) * o]; for (let q = 0; q < 24; q++) { const w = 1 - 1.8 * (q + .5) / 24, c = q * 2.4 + i, l = Math.sqrt(1 - w * w), f = .85 + r() * .4, e = .25 + r() * .19, y = r(), t = .55 + r() * .6; shoots.push(new THREE.Matrix4().compose(new THREE.Vector3(cx + Math.cos(c) * l * s * f, cy + w * s * .8 * f, cz + Math.sin(c) * l * s * f), new THREE.Quaternion().setFromEuler(new THREE.Euler((r() - .5) * .9 + Math.sin(c) * .5, r() * 6.28, (r() - .5) * .9 - Math.cos(c) * .5)), new THREE.Vector3(e, e, e))); shootTint.push(y < .2 ? new THREE.Color(.42 * t, .38 * t, .07 * t) : y < .3 ? new THREE.Color(.3 * t, .19 * t, .08 * t) : new THREE.Color(.17 * t, .23 * t, .07 * t)); } }
   }
@@ -92,7 +99,6 @@ export function farm(world: World, h: House): THREE.Group {
     lod.update = c => { THREE.LOD.prototype.update.call(lod, c); if (roadDetail.lite) { big.visible = false; far.visible = true; } }; }      // single leaves only matter close by
   inst(leafBall(3, 70, .6, 33, 1.7), foliage(), guava);
   inst(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshLambertMaterial({ color: 0x2b3a1e }), cores, undefined, false); inst(new THREE.CylinderGeometry(.75, 1, 1, 7), new THREE.MeshLambertMaterial({ color: 0x7a6650 }), stems);
-  const block = (x: number, z: number, w: number, hh: number) => { const [u, v] = L(x, z); h.block(u - w, u + w, v - w, v + w, hh); };
   for (const [x, z, H, R] of MANGO) block(x, z, R * .45, H);
   for (const [x, z] of TEAK) block(x, z, .25, 6);
 

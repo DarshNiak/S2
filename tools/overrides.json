@@ -6,10 +6,12 @@
   {"source": "photo from the rear balcony of B-1775, Dec 2026: Mendher Road runs 2.8 m further south here", "near": [-160, -865], "shift_south": [[-260, 0], [-205, 2.8], [-150, 2.8], [-138, 0]]}
  ],
  "trees": [
-  {"source": "photo from B-1775, Dec 2026", "at": [[-179.3, -832.6, 11.4], [-188.1, -820.7, 3.9], [-194.5, -823.0, 5.5]]},
+  {"source": "photo from B-1775, Dec 2026", "at": [[-188.1, -820.7, 3.9], [-194.5, -823.0, 5.5]]},
   {"source": "photo from the rear balcony of B-1775, Dec 2026", "at": [[-166.7, -876.2, 12], [-170.6, -870.6, 8.6], [-164.8, -898.7, 10.5], [-186.8, -869.4, 7.2], [-158.5, -884, 9.5], [-162.3, -878.5, 11], [-157.2, -876.2, 9.8]]}
  ],
  "cleared": [
+  {"source": "survey photo inside the gate of B-1775, 29 Dec 2026: tiled drive, lawn, tiled parking", "outline": [[-168.9, -840.1], [-171.5, -826.4], [-163.9, -825.3], [-163.3, -830.3], [-146.9, -828.1], [-145.8, -836], [-163, -839.3]]},
+  {"source": "survey photos from the gate of B-1775, 29 Dec 2026: the mango and teak trees across the lane are placed one by one", "outline": [[-187, -823], [-175, -823], [-172.8, -850], [-187, -850]]},
   {"source": "survey photos from the lane, Dec 2026: bare gravel and concrete between the lane and B-1775", "outline": [[-177, -806], [-174, -806], [-171.6, -816], [-169.6, -823], [-168.6, -841], [-167, -858], [-172, -858], [-172.6, -840]]},
   {"source": "photo from the rear balcony of B-1775, Dec 2026: young mango farm, dug soil, no tall trees or grass", "outline": [[-172.8, -838], [-172.8, -857.5], [-140, -859], [-140, -834], [-146, -834], [-147, -841], [-162, -843]]},
   {"source": "photo from the rear balcony of B-1775, Dec 2026: white house at the junction", "outline": [[-192.5, -871.5], [-177.5, -871.5], [-177.5, -887], [-192.5, -887]]}
