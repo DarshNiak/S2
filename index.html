@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#1f6b3a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>Sarikhurad</title>
+  <meta name="description" content="Walk through Sarikhurad village, Gandevi, Gujarat, rebuilt in 3D at true 1:1 scale." />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+</head>
+<body>
+  <canvas id="view"></canvas>
+  <canvas id="mini" class="hud" width="232" height="232" role="button" aria-label="Open the map"></canvas>
+  <div id="where" class="hud"></div>
+  <button id="menubtn" class="hud round" aria-label="Menu"><svg width="22" height="22" viewBox="0 0 22 22" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 5h16M3 11h16M3 17h16" /></svg></button>
+  <div id="stick" class="hud"><div id="knob"></div></div>
+  <button id="jump" class="hud round">Jump</button>
+  <button id="run" class="hud round" aria-pressed="false">Run</button>
+  <div id="keys" class="hud">WASD move · Shift run · Space jump · drag to look · scroll to zoom · M map</div>
+
+  <dialog id="map" aria-label="Village map">
+    <canvas id="fullmap"></canvas>
+    <div class="row"><span id="maphint"></span><button id="go" class="btn main">Go here</button><button id="closemap" class="btn">Close</button></div>
+  </dialog>
+
+  <dialog id="menu" aria-label="Menu">
+    <h1>Sarikhurad</h1>
+    <p>Gandevi taluka, Navsari district, Gujarat. One metre here is one metre there.</p>
+    <label>Graphics <select id="quality"><option value="auto">Auto</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
+    <div class="row" style="padding:0"><button id="home" class="btn">Back to start</button><button id="closemenu" class="btn main">Continue</button></div>
+    <h2>Map data</h2>
+    <ul>
+      <li>Roads, railway, places: © OpenStreetMap contributors and Overture Maps Foundation (ODbL)</li>
+      <li>Building outlines and heights: Google Open Buildings and Open Buildings 2.5D Temporal (CC BY 4.0)</li>
+      <li>Trees: Canopy height maps, Meta and World Resources Institute (CC BY 4.0)</li>
+      <li>Terrain: Copernicus GLO-30, © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA; all rights reserved</li>
+      <li>Ground colour and water: contains modified Copernicus Sentinel data 2026</li>
+      <li>Village boundaries: DataMeet, Indian Village Boundaries (ODbL)</li>
+    </ul>
+  </dialog>
+
+  <div id="loading"><div><h1>Sarikhurad</h1><p id="loadtext">Loading the village…</p><div class="track"><div id="bar"></div></div></div></div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

@@ -1,0 +1,126 @@
+# Sarikhurad: Product Requirements Document
+
+> **One line:** walk and run through the real village of Sarikhurad (Gandevi, Navsari, Gujarat) in a browser, rebuilt in 3D at true 1:1 scale.
+> **Status:** Phase 1 is built (v0.1.0). Phase 2 starts when you say the village is accurate enough (§8).
+
+## 1. Vision
+
+Someone from Sarikhurad opens a link on their phone and recognises where they are: the main road, the talavs, the school, the lanes between houses, the orchards, the railway to the east.
+
+Rules, in order. When two conflict, the higher one wins.
+
+1. **Real first.** Position, size and distance come from map data. Nothing measurable is made up to look nicer.
+2. **Say what is invented.** Where the data runs out (paint, doors, roof style) the game fills in plausibly, and §4 records it so it can be replaced with the truth.
+3. **Phone first.** Thumbstick play, one link, no install, no login.
+4. **Light.** The whole village loads in a few MB at most.
+5. **A base to build on.** You have many more ideas; the world, player and data stay separate so new systems can be added without rebuilding.
+
+## 2. The real place
+
+| Fact | Value | Source |
+|---|---|---|
+| Official spelling | Sarikhurd (the game shows **Sarikhurad**) | Census 2011 |
+| Census 2011 village code | 523015 | Census 2011 |
+| People / households | 2,140 / 482 | Census 2011 |
+| PIN code | 396310 | villageinfo.in |
+| Area | 164.61 ha listed; the open boundary shape measures about 123 ha | villageinfo.in; DataMeet |
+| World centre (0, 0) | 20.7932° N, 72.9503° E | centre of the DataMeet boundary |
+
+**The boundary is rough.** The open shape cuts through hamlets and is smaller than the listed area. The game therefore builds a **3 × 3 km square** around the village, which includes parts of Saribujrang, Bhatha, Chhapar, Devdha and Amalsad. Village names on screen follow that rough shape and may be wrong near the edges.
+
+## 3. What 1:1 means
+
+- 1 game unit = 1 metre. The projection is centred on the village, so map stretch over 3 km is negligible.
+- The person is 1.72 m tall, the primary road 7 m wide, the railway gauge 1.676 m.
+- Speeds are real: walk 1.6 m/s, jog 3.4 m/s, run 7 m/s. Crossing the map on foot takes about 30 minutes, as in life; the map has travel for longer trips.
+- 1:1 describes scale, not survey accuracy. Source accuracy is in §4.
+
+## 4. World data
+
+Everything is baked by `tools/fetch_sources.py` and `tools/build_world.py` into `public/world/` (under 1 MB).
+
+| Layer | In the world now | Source | Trust |
+|---|---|---|---|
+| Building footprints | 3,233 | Google Open Buildings, OpenStreetMap, via Overture | Measured from satellite. Joined houses can appear as one |
+| Building heights | 2,937 measured; the other 296 default to 3 m | Open Buildings 2.5D Temporal, 2023 | Estimated, coarse for small houses |
+| Roads | 25 km | OpenStreetMap via Overture | Lines are mapped; **widths are assumed by road type**; small lanes are missing |
+| Railway | 4 tracks | OpenStreetMap via Overture | Mapped. Mast positions are invented. The high-speed line is left out: listed as under construction |
+| Water | 31 ha: creeks, ponds, Ambika | Detected from Sentinel-2, 22 Nov 2026 | Measured at 10–20 m detail. Narrow or tree-covered creeks are missed; depth is invented |
+| Trees | 25,689 | Meta/WRI 1 m canopy height | One per detected crown, real height. **Species is a guess** |
+| Terrain | 5 m grid | Copernicus GLO-30 | 30 m source with trees and roofs subtracted; small bumps are not reliable |
+| Ground colour | 2 m texture | Sentinel-2, same date | Real colour at 10 m detail |
+| Place names | 5 pins inside the map | Overture Places | Unverified; pins can be off by tens of metres |
+| Paint, doors, windows, roof type, porches, water tanks | All houses | None | **Invented** |
+
+Not usable: Google Maps, Google Earth and Street View imagery or 3D models. Their terms do not allow extracting them into a game.
+
+### What only you can supply
+1. **Corrections:** which places are named wrong, missing or misplaced.
+2. **Photos of landmarks:** temples, school, panchayat, dairy, bus stop, talav, gate, main shops. Four sides each if possible, with a map pin.
+3. **Your faliyas:** names and rough extents.
+4. **A drone survey**, if ever possible. It would be the single biggest jump in accuracy.
+
+Do not photograph people or private interiors for the game without their agreement.
+
+## 5. Phase 1 requirements: explore the village
+
+| # | Requirement | Status |
+|---|---|---|
+| 1 | Thumbstick appears under the left thumb; small tilt walks, full tilt jogs | Done |
+| 2 | Run button (tap on/off) and Jump button | Done |
+| 3 | Drag the right side to look; camera stays out of walls | Done |
+| 4 | Keyboard, mouse and gamepad: WASD, Shift, Space, M | Done |
+| 5 | An ordinary villager, animated for idle, walk, run and jump | Done |
+| 6 | Cannot pass through houses or trunks; steps onto porches; wades shallow water, stops at deep | Done |
+| 7 | All 3 × 3 km walkable, no loading screens | Done |
+| 8 | Corner map, full map with zoom, tap a spot to travel there | Done |
+| 9 | Remembers where you stopped | Done |
+| 10 | Low / Medium / High graphics; Auto lowers quality if the device struggles | Done |
+| 11 | Data credits in the menu (required by the licences) | Done |
+
+**Performance target:** 30 fps or better on a mid-range phone at Medium. About 200–600 thousand triangles per frame at Medium in the views measured. **Not yet measured on a real phone.**
+
+**Not in Phase 1:** entering houses, people, animals, vehicles, trains, sound, day and night, weather, multiplayer, accounts.
+
+## 6. Technical design
+
+- **Stack:** Vite, TypeScript, three.js, same as Rooftop Acres. No server.
+- **Layout:** `src/world/` (data and scenery), `src/player/` (movement and body), `src/input.ts`, `src/ui/`, `tools/` (map pipeline), `tests/`.
+- **Rule:** `src/world/data.ts` and `src/player/controller.ts` contain no drawing code, so tests and a future multiplayer server can use them.
+- **Corrections** (Phase 2) go in a hand-edited `tools/overrides.json` applied after the satellite data, so rebuilding never erases them.
+- **Publishing:** each push runs tests, builds, and publishes to the `gh-pages` branch, exactly as Rooftop Acres does.
+- **Tests:** `npm test` checks scale, positions, speeds, collisions and water; `npm run e2e` plays the built game with real touch input.
+
+## 7. Risks
+
+| Risk | Response |
+|---|---|
+| "My house looks wrong" | Expected until photos arrive; corrections file in Phase 2 |
+| Old phones struggle | Auto quality; measure on your phones first |
+| Narrow lanes missing from maps | You mark them; walkable ground already exists between houses |
+| Privacy of residents | No household names, no interiors, no faces without consent |
+
+## 8. "Up to the mark": when Phase 1 is finished
+
+You decide. Suggested checklist, walked on your own phone:
+
+- [ ] You recognise the main road, the talav and the school without looking at the map.
+- [ ] The walk from your home to three places you know feels the right distance.
+- [ ] Names on the map are correct.
+- [ ] Movement and camera feel good for 10 minutes.
+- [ ] It stays smooth on your phone.
+
+## 9. After that
+
+| Phase | Contents |
+|---|---|
+| **2. Make it truly Sarikhurad** | Corrections file, missing lanes and creeks, landmarks modelled from photos, correct names, Gujarati labels |
+| **3. Make it alive** | Sound, day and night, monsoon, people, cows and dogs, trains, temple bells |
+| **4. Your ideas** | To be written with you: vehicles, friends online, jobs, festivals, stories |
+
+## 10. Questions for you
+
+1. Which building or spot should the player start from? Now: the main road beside the high school pin.
+2. Should neighbouring villages stay fully explorable, or should the map focus on Sarikhurad?
+3. Is the high school pin (R N Naik Sarvajanik High School) in the right place?
+4. What is the first thing you want to do in the village once walking around feels right?

@@ -1,0 +1,104 @@
+import * as THREE from 'three';
+import './style.css';
+import { Input } from './input';
+import { Character } from './player/character';
+import { Walker } from './player/controller';
+import { VillageMap } from './ui/map';
+import { buildBuildings, buildSigns } from './world/buildings';
+import { loadWorld } from './world/data';
+import { buildRoads } from './world/roads';
+import { buildSky, HAZE, SUN } from './world/sky';
+import { Terrain } from './world/terrain';
+import { noiseTexture } from './world/textures';
+import { Grass, Trees, type TreeRange } from './world/trees';
+import { buildWater } from './world/water';
+
+const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
+const QUALITY: Record<string, { dpr: number; view: number; shadow: number; grass: boolean; trees: TreeRange }> = {
+  low: { dpr: 1, view: 600, shadow: 0, grass: false, trees: { near: 26, mid: 90, soft: 90, far: 560 } },
+  medium: { dpr: 1.5, view: 900, shadow: 1024, grass: true, trees: { near: 42, mid: 150, soft: 480, far: 850 } },
+  high: { dpr: 2, view: 1300, shadow: 2048, grass: true, trees: { near: 65, mid: 240, soft: 850, far: 1250 } },
+};
+const store = { get: (k: string) => { try { return localStorage.getItem(`sarikhurad.${k}`); } catch { return null; } }, set: (k: string, v: string) => { try { localStorage.setItem(`sarikhurad.${k}`, v); } catch { /* private mode */ } } };
+
+async function start() {
+  const bar = $('#bar'), base = `${import.meta.env.BASE_URL}world/`;
+  const [world, ground] = await Promise.all([loadWorld(base, f => { bar.style.width = `${f * 80}%`; }), new THREE.TextureLoader().loadAsync(`${base}ground.webp`)]);
+  $('#loadtext').textContent = 'Building the village…';
+  await new Promise(r => setTimeout(r, 30));
+
+  const renderer = new THREE.WebGLRenderer({ canvas: $<HTMLCanvasElement>('#view'), antialias: true, powerPreference: 'high-performance' });
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.02; renderer.shadowMap.type = THREE.PCFShadowMap;
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, 1, .12, 6000), time = { value: 0 }, fog = new THREE.Fog(HAZE, 60, 1000); scene.fog = fog;
+  scene.add(new THREE.HemisphereLight(0xcfe2f2, 0x8a7a58, 1.75));
+  const sun = new THREE.DirectionalLight(0xffecd0, 3.1); sun.shadow.bias = -.0006; sun.shadow.normalBias = .05;
+  const sc = sun.shadow.camera; sc.left = sc.bottom = -48; sc.right = sc.top = 48; sc.near = 1; sc.far = 220; scene.add(sun, sun.target);
+
+  const noise = noiseTexture(), sky = buildSky(time), terrain = new Terrain(world, ground, noise), houses = buildBuildings(world), trees = new Trees(world, time), grass = new Grass(world, time);
+  const water = buildWater(world, noise, new THREE.Color(.62, .72, .78), time); (water.material as THREE.ShaderMaterial).uniforms.uSun.value = SUN;
+  scene.add(sky, terrain.group, water, buildRoads(world), houses.group, buildSigns(world), trees.group, grass.mesh);
+  bar.style.width = '100%';
+
+  const hero = new Character(); scene.add(hero.root);
+  const input = new Input($('#view')), spawn = world.nearestRoad(200, -60), walker = new Walker(world, spawn.x, spawn.z); walker.place(spawn.x, spawn.z); walker.heading = spawn.ang;
+  try { const s = JSON.parse(store.get('pos') ?? 'null'); if (Array.isArray(s) && s.every(Number.isFinite)) { walker.place(s[0], s[1]); walker.heading = s[2]; } } catch { /* start at the school */ }
+  input.yaw = walker.heading + Math.PI;
+  const map = new VillageMap(world, ground.image as HTMLImageElement, (x, z) => { walker.place(x, z); snap = true; }, open => { input.enabled = !open; input.reset(); });
+
+  let q = store.get('quality') ?? 'auto', cur = '', snap = true;
+  const setQuality = (name: string) => {
+    if (!(name in QUALITY)) name = 'medium'; cur = name; const c = QUALITY[name];
+    renderer.setPixelRatio(Math.min(devicePixelRatio, c.dpr)); renderer.shadowMap.enabled = sun.castShadow = c.shadow > 0;
+    if (c.shadow) { sun.shadow.mapSize.set(c.shadow, c.shadow); sun.shadow.map?.dispose(); sun.shadow.map = null; }
+    fog.far = c.view; fog.near = c.view * .08; scene.traverse(o => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m) m.needsUpdate = true; }); resize();
+  };
+  const resize = () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.fov = innerWidth < innerHeight ? 70 : 60; camera.updateProjectionMatrix(); };
+  addEventListener('resize', resize); setQuality(q === 'auto' ? 'medium' : q);
+
+  const sel = $<HTMLSelectElement>('#quality'), dlg = $<HTMLDialogElement>('#menu'); sel.value = q;
+  sel.addEventListener('change', () => { q = sel.value; store.set('quality', q); setQuality(q === 'auto' ? 'medium' : q); slow = 0; });
+  $('#menubtn').addEventListener('click', () => { dlg.showModal(); input.enabled = false; input.reset(); });
+  $('#closemenu').addEventListener('click', () => dlg.close()); dlg.addEventListener('close', () => { input.enabled = true; });
+  $('#home').addEventListener('click', () => { walker.place(spawn.x, spawn.z); snap = true; dlg.close(); });
+  addEventListener('keydown', e => { if (e.code === 'KeyM' && !e.repeat && !dlg.open) map.toggle(); });
+  const save = () => store.set('pos', JSON.stringify([+walker.x.toFixed(2), +walker.z.toFixed(2), +walker.heading.toFixed(3)]));
+  document.addEventListener('visibilitychange', save); addEventListener('pagehide', save); setInterval(save, 5000);
+
+  const look = new THREE.Vector3(), where = $('#where'); let dist = 4.4, last = performance.now(), slow = 0, frames = 0, since = last, tick = 0, named = 0, smoothY = walker.y;
+  const frame = (now: number) => {
+    const real = (now - last) / 1000, dt = Math.min(.05, real); last = now; time.value += dt;
+    const i = input.read(dt), s = Math.sin(input.yaw), c = Math.cos(input.yaw);
+    walker.step(dt, { x: i.x * c - i.y * s, z: -i.x * s - i.y * c, run: i.run, jump: i.jump });
+    if (i.y > .2 && Math.abs(i.x) > .1 && now / 1000 - input.lastLook > 1.2) input.yaw -= i.x * dt * .9;      // camera drifts round behind a turning walker
+    smoothY = snap ? walker.y : smoothY + (walker.y - smoothY) * (1 - Math.exp(-(walker.grounded ? 14 : 40) * dt));
+    hero.root.position.set(walker.x, smoothY, walker.z); hero.root.rotation.y = walker.heading; hero.update(dt, walker.speed, walker.grounded, walker.vy, walker.wade);
+
+    // third-person camera that stays out of walls and above the ground
+    const cp = Math.cos(input.pitch), dx = Math.sin(input.yaw) * cp, dy = Math.sin(input.pitch), dz = Math.cos(input.yaw) * cp;
+    look.set(walker.x + c * .35, smoothY + 1.55, walker.z - s * .35); let want = input.zoom;
+    for (let d = .4; d <= input.zoom; d += .2) if (world.blocked(look.x + dx * d, look.y + dy * d, look.z + dz * d)) { want = Math.max(.5, d - .35); break; }
+    dist = snap || want < dist ? want : dist + (want - dist) * (1 - Math.exp(-4 * dt));
+    camera.position.set(look.x + dx * dist, look.y + dy * dist, look.z + dz * dist);
+    camera.position.y = Math.max(camera.position.y, world.heightAt(camera.position.x, camera.position.z) + .3, world.waterAt(camera.position.x, camera.position.z) + .2);
+    camera.lookAt(look); hero.root.visible = dist > .9; snap = false;
+
+    const Q = QUALITY[cur]; terrain.update(walker.x, walker.z, Q.view); houses.update(walker.x, walker.z, Q.view); trees.update(walker.x, walker.z, Q.trees); grass.update(walker.x, walker.z, Q.grass);
+    sky.position.copy(camera.position);
+    const t = 96 / (Q.shadow || 1024), sx = Math.round(walker.x / t) * t, sz = Math.round(walker.z / t) * t;                 // whole-texel steps stop shadow shimmer
+    sun.target.position.set(sx, walker.y, sz); sun.position.copy(SUN).multiplyScalar(110).add(sun.target.position);
+    renderer.render(scene, camera);
+
+    if (++tick % 3 === 0) map.update(walker.x, walker.z, walker.heading, input.yaw);
+    if (now - named > 400) { named = now; const r = world.nearestRoad(walker.x, walker.z), v = world.villageAt(walker.x, walker.z), p = world.meta.places.find(o => Math.hypot(o.x - walker.x, o.z - walker.z) < 70); where.textContent = [p?.n ?? (r.d < 8 ? r.name : undefined), v].filter(Boolean).join(' · ') || 'Near Sarikhurad'; }
+    frames++;
+    if (now - since > 3000) {               // auto quality: step down if the device struggles for 6 s
+      const fps = frames * 1000 / (now - since); frames = 0; since = now; if (document.hidden || real > .5) slow = 0; else slow = fps < 27 ? slow + 1 : 0;
+      if (q === 'auto' && slow >= 2 && cur !== 'low') { setQuality(cur === 'high' ? 'medium' : 'low'); slow = 0; }
+    }
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(t => { last = since = t; frame(t); $('#loading').classList.add('gone'); });
+  Object.assign(window, { __game: { world, walker, input, renderer, setQuality, camera, scene, jumpTo: (x: number, z: number, yaw?: number) => { walker.place(x, z); if (yaw !== undefined) { input.yaw = yaw; walker.heading = yaw + Math.PI; } snap = true; } } });
+}
+
+start().catch(e => { console.error(e); $('#loadtext').textContent = `Could not start: ${e?.message ?? e}. Please reload.`; });

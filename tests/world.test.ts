@@ -1,0 +1,64 @@
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { describe, expect, it } from 'vitest';
+import { SPEED, Walker } from '../src/player/controller';
+import { decode, fromLatLon, inPoly, type Meta } from '../src/world/data';
+
+const raw = (n: string) => { const b = gunzipSync(readFileSync(`public/world/${n}.bin`)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer; };
+const meta = JSON.parse(readFileSync('public/world/world.json', 'utf8')) as Meta;
+const fresh = () => decode(meta, { height: raw('height'), water: raw('water'), grass: raw('grass'), trees: raw('trees'), buildings: raw('buildings') });
+const world = fresh();
+const still = { x: 0, z: 0, run: false, jump: false };
+
+describe('the baked village', () => {
+  it('decodes completely', () => {
+    expect(world.buildings.length).toBe(meta.buildingCount);
+    expect(world.h.length).toBe(meta.n ** 2);
+    expect(world.h.every(v => v > -8 && v < 25)).toBe(true);
+    expect(world.tx.every(v => Math.abs(v) < meta.half)).toBe(true);
+  });
+  it('is 1:1: a known latitude/longitude gap has its real length in metres', () => {
+    // 0.01 degree of latitude at 20.79 N is 1107.2 m, of longitude 1040.9 m (WGS84)
+    const [x, z] = fromLatLon(meta, meta.lat + .01, meta.lon + .01);
+    expect(-z).toBeCloseTo(1107.2, 0); expect(x).toBeCloseTo(1040.9, 0);
+  });
+  it('puts the high school pin at its real position', () => {
+    const p = meta.places.find(q => q.n.includes('Naik'))!, [x, z] = fromLatLon(meta, 20.79375, 72.95114);
+    expect(Math.hypot(p.x - x, p.z - z)).toBeLessThan(2);
+  });
+  it('keeps every road out of the water', () => {
+    for (const w of meta.ways) for (let i = 0; i < w.p.length; i += 2) if (w.y?.[i / 2] == null) expect(world.heightAt(w.p[i], w.p[i + 1])).toBeGreaterThan(world.waterAt(w.p[i], w.p[i + 1]));
+  });
+});
+
+describe('the walker', () => {
+  const road = world.nearestRoad(200, -60);
+  const go = (run: boolean, len: number) => {
+    const w = new Walker(fresh(), road.x, road.z), dir = { x: Math.sin(road.ang) * len, z: Math.cos(road.ang) * len, run, jump: false };
+    for (let i = 0; i < 60; i++) w.step(1 / 60, dir);
+    const x = w.x, z = w.z; for (let i = 0; i < 120; i++) w.step(1 / 60, dir);
+    return Math.hypot(w.x - x, w.z - z) / 2;
+  };
+  it('walks, jogs and runs at real speeds', () => {
+    expect(go(false, .6)).toBeCloseTo(SPEED.walk, 1); expect(go(false, 1)).toBeCloseTo(SPEED.jog, 1); expect(go(true, 1)).toBeCloseTo(SPEED.run, 0);
+  });
+  it('jumps and lands', () => {
+    const w = new Walker(world, road.x, road.z), y = w.y; let top = y; w.step(1 / 60, { ...still, jump: true });
+    for (let i = 0; i < 120; i++) { w.step(1 / 60, still); top = Math.max(top, w.y); }
+    expect(top - y).toBeGreaterThan(.8); expect(top - y).toBeLessThan(1.1); expect(w.grounded).toBe(true); expect(w.y).toBeCloseTo(y, 2);
+  });
+  it('never ends up inside a house, even running at walls', () => {
+    let seed = 5; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647, bad: string[] = [];
+    for (let k = 0; k < 150; k++) {
+      const b = world.buildings[Math.floor(r() * world.buildings.length)], a = r() * 6.28, w = new Walker(world, 0, 0); w.place(b.pts[0] + Math.cos(a) * 6, b.pts[1] + Math.sin(a) * 6);
+      for (let i = 0; i < 180; i++) { w.step(1 / 30, { x: b.pts[4] - w.x, z: b.pts[5] - w.z, run: true, jump: i % 50 === 0 }); if ([...world.solids.at(w.x, w.z)].some(q => inPoly(q.pts, w.x, w.z))) bad.push(`${b.id}@${i}`); }
+    }
+    expect(bad).toEqual([]);
+  });
+  it('stops at deep water', () => {
+    const { n, grid, half } = meta; let deep = 0; for (let i = 0; i < n * n; i++) if (world.level[i] - world.h[i] > (world.level[deep] - world.h[deep] || 0)) deep = i;
+    const x = (deep % n) * grid - half, z = Math.floor(deep / n) * grid - half, w = new Walker(world, x, z - 250); w.place(x, z - 250); let max = 0;
+    for (let i = 0; i < 2400; i++) { w.step(1 / 30, { x: x - w.x, z: z - w.z, run: true, jump: false }); max = Math.max(max, w.wade); }
+    expect(max).toBeLessThan(1.3);
+  });
+});
