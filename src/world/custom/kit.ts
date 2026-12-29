@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import type { Building, World } from '../data';
 import { bounds } from '../data';
-import { claddingTexture, clayTexture, leafTexture, plasterTexture, rng } from '../textures';
+import { claddingTexture, clayTexture, plasterTexture, rng } from '../textures';
+import { foliage, leafCell } from '../trees';
 
 export type Hole = [a0: number, a1: number, y0: number, y1: number];
 type RGB = number;
@@ -139,19 +140,19 @@ export class House {
   }
   /** Leafy hedge following the ground between two plan points. */
   hedge(u0: number, v0: number, u1: number, v1: number, h: number, w: number, colors: RGB[], seed = 1) {
-    const L = Math.hypot(u1 - u0, v1 - v0), r = rng(seed), pos: number[] = [], nor: number[] = [], uv: number[] = [], col: number[] = [], idx: number[] = [], n = Math.round(L * 95);
+    const L = Math.hypot(u1 - u0, v1 - v0), r = rng(seed), pos: number[] = [], nor: number[] = [], uv: number[] = [], col: number[] = [], idx: number[] = [], n = Math.round(L * 52);
     const ground = (u: number, v: number) => this.world.heightAt(...this.at(u, v)) - this.y0, du = (u1 - u0) / L, dv = (v1 - v0) / L;
     for (let i = 0; i < Math.ceil(L / 2); i++) {      // dark core so gaps between leaves stay closed
-      const a = i * 2, e = Math.min(L, a + 2), u = u0 + du * (a + e) / 2, v = v0 + dv * (a + e) / 2, g = ground(u, v), k = w * .3, A = [u0 + du * a - dv * -k, v0 + dv * a + du * -k], E = [u0 + du * e - dv * -k, v0 + dv * e + du * -k];
+      const a = i * 2, e = Math.min(L, a + 2), u = u0 + du * (a + e) / 2, v = v0 + dv * (a + e) / 2, g = ground(u, v), k = w * .3, a1 = Math.max(a, .3), e1 = Math.min(e, L - .3), A = [u0 + du * a1 - dv * -k, v0 + dv * a1 + du * -k], E = [u0 + du * e1 - dv * -k, v0 + dv * e1 + du * -k]; if (e1 <= a1) continue;
       this.run(A, E, k * 2, g - .3, g + h * .85, 0x2c2a18); this.blockRun([u0 + du * a, v0 + dv * a], [u0 + du * e, v0 + dv * e], k * 2, h);
     }
     for (let i = 0; i < n; i++) {
-      const a = r() * L, side = r() * 2 - 1, up = r(), top = up > .62, y = top ? h * (.92 + r() * .1) : .1 + r() * h * .85, off = (top ? side : Math.sign(side)) * w * .42;
-      const u = u0 + du * a - dv * off, v = v0 + dv * a + du * off, s = .13 + r() * .08, [x, z] = this.at(u, v), c = new THREE.Color(colors[Math.floor(r() * colors.length)]).multiplyScalar((.6 + .7 * y / h) * (.8 + r() * .4));
+      const cap = r() < 1.3 / L, a = cap ? (r() < .5 ? .12 : L - .12) : r() * L, side = r() * 2 - 1, up = r(), top = up > .62, y = top ? h * (.92 + r() * .1) : .1 + r() * h * .85, off = (top || cap ? side : Math.sign(side)) * w * .42;
+      const u = u0 + du * a - dv * off, v = v0 + dv * a + du * off, s = .235 + r() * .11, [x, z] = this.at(u, v), c = new THREE.Color(colors[Math.floor(r() * colors.length)]).multiplyScalar((.5 + .6 * y / h) * (.8 + r() * .4));
       const o = new THREE.Object3D(), [nx, nz] = [this.at(u - dv * off, v + du * off)[0] - x, this.at(u - dv * off, v + du * off)[1] - z]; o.position.set(x, this.world.heightAt(x, z) + y, z);
       o.lookAt(x + nx + (r() - .5) * .3, o.position.y + (top ? .5 : .12), z + nz + (r() - .5) * .3); o.rotateZ(r() * 6); o.updateMatrix();
       const b = pos.length / 3, N = new THREE.Vector3(nx, top ? .6 : .25, nz).normalize();
-      for (const [p, q] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const t = new THREE.Vector3(p * s, q * s, 0).applyMatrix4(o.matrix); pos.push(t.x, t.y, t.z); nor.push(N.x, N.y, N.z); uv.push((p + 1) / 2, (q + 1) / 2); col.push(c.r, c.g, c.b); }
+      for (const [p, q] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const t = new THREE.Vector3(p * s, q * s, 0).applyMatrix4(o.matrix); pos.push(t.x, t.y, t.z); nor.push(N.x, N.y, N.z); uv.push(...leafCell(1, i, (p + 1) / 2, (q + 1) / 2)); col.push(c.r, c.g, c.b); }
       idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
@@ -165,19 +166,19 @@ export class House {
       for (let s = 0; s < L; s += r * .62) {
         const k = s / L, R = r * (.72 + rnd() * .5), H = h * (.62 + rnd() * .5), [x, z] = this.at(a[0] + (b[0] - a[0]) * k + (rnd() - .5) * r * .5, a[1] + (b[1] - a[1]) * k + (rnd() - .5) * r * .5), g = this.world.heightAt(x, z), hue = rnd();
         cores.push([x, g, z, R * .74, H * .82]);
-        for (let q = 0, n = Math.round(100 * R * (H + R)); q < n; q++) {
-          const w = rnd() * 6.283, y = Math.pow(rnd(), .8), f = Math.sqrt(Math.max(0, 1 - y * y * .92)) * (.86 + rnd() * .24), size = .12 + rnd() * .1, ex = rnd() < .05 ? 1.16 : 1;
+        for (let q = 0, n = Math.round(44 * R * (H + R)); q < n; q++) {
+          const w = rnd() * 6.283, y = Math.pow(rnd(), .8), f = Math.sqrt(Math.max(0, 1 - y * y * .92)) * (.86 + rnd() * .24), size = .3 + rnd() * .17, ex = rnd() < .05 ? 1.16 : 1;
           N.set(Math.cos(w) * f / R, y / H * 1.1, Math.sin(w) * f / R).normalize(); o.position.set(x + Math.cos(w) * f * R * ex, g + .05 + y * H * ex, z + Math.sin(w) * f * R * ex);
           o.lookAt(o.position.x + N.x + (rnd() - .5) * .9, o.position.y + N.y + (rnd() - .5) * .9, o.position.z + N.z + (rnd() - .5) * .9); o.rotateZ(rnd() * 6); o.updateMatrix();
           const c = new THREE.Color(colors[Math.floor((hue * .6 + rnd() * .4) * colors.length)]).multiplyScalar((.42 + .7 * y) * (.75 + rnd() * .5)), B = pos.length / 3;
-          for (const [p, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { t.set(p * size, v * size, 0).applyMatrix4(o.matrix); pos.push(t.x, t.y, t.z); nor.push(N.x, N.y, N.z); uv.push((p + 1) / 2, (v + 1) / 2); col.push(c.r, c.g, c.b); }
+          for (const [p, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { t.set(p * size, v * size, 0).applyMatrix4(o.matrix); pos.push(t.x, t.y, t.z); nor.push(N.x, N.y, N.z); uv.push(...leafCell(q % 5 ? 0 : 3, q, (p + 1) / 2, (v + 1) / 2)); col.push(c.r, c.g, c.b); }
           idx.push(B, B + 1, B + 2, B, B + 2, B + 3);
         }
       }
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
-    const m = new THREE.Mesh(g, shared().leaf); m.receiveShadow = true; m.castShadow = true; this.group.add(m);
-    const core = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 9, 5, 0, 6.2832, 0, 1.5708), new THREE.MeshLambertMaterial({ color: 0x141c0d }), cores.length); cores.forEach(([x, y, z, a, b], i) => core.setMatrixAt(i, new THREE.Matrix4().makeScale(a, b, a).setPosition(x, y - .05, z))); core.computeBoundingSphere(); this.group.add(core);
+    const m = new THREE.Mesh(g, shared().leaf); m.receiveShadow = true; this.group.add(m);
+    const core = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 9, 5, 0, 6.2832, 0, 1.5708), new THREE.MeshLambertMaterial({ color: 0x141c0d }), cores.length); cores.forEach(([x, y, z, a, b], i) => core.setMatrixAt(i, new THREE.Matrix4().makeScale(a, b, a).setPosition(x, y - .05, z))); core.castShadow = true; core.computeBoundingSphere(); this.group.add(core);
   }
   finish(): THREE.Group {
     for (const [skin, B] of this.skins) {
@@ -197,6 +198,6 @@ function shared() {
     clay: new THREE.MeshLambertMaterial({ map: clayTexture(), vertexColors: true }),
     stone: new THREE.MeshLambertMaterial({ map: claddingTexture(), vertexColors: true }),
     glass: new THREE.MeshLambertMaterial({ color: 0x9fb4b8, transparent: true, opacity: .32, side: THREE.DoubleSide, depthWrite: false }),
-    leaf: new THREE.MeshLambertMaterial({ map: leafTexture(), alphaTest: .45, vertexColors: true, side: THREE.DoubleSide }),
+    leaf: foliage(),
   };
 }

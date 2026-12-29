@@ -4,6 +4,13 @@ import * as THREE from 'three';
 export function rng(seed: number) {
   return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
+/** Pictures cut from villagers' photos: `leaves` holds 4 x 4 sprays (rows: mango, hedge, teak, guava), `soil` is 4.27 m of dug earth. */
+const photos = new Map<string, THREE.Texture>();
+export async function loadPhotos(base: string) {
+  await Promise.all(['leaves', 'soil'].map(async n => { const t = await new THREE.TextureLoader().loadAsync(`${base}${n}.webp`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = n === 'soil' ? 4 : 1; t.wrapS = t.wrapT = THREE.RepeatWrapping; photos.set(n, t); }));
+}
+export const photo = (n: 'leaves' | 'soil') => photos.get(n) ?? new THREE.Texture();
+
 function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   return [c, c.getContext('2d')!];
@@ -54,15 +61,18 @@ export function leafTexture(): THREE.Texture {
 }
 
 export function frondTexture(): THREE.Texture {
-  const [c, x] = canvas(256, 64), r = rng(5);
-  for (let i = 0; i < 74; i++) {
-    const px = 6 + (i / 74) * 244, len = 30 * Math.sin(Math.min(1, (i / 74) * 3 + .25) * Math.PI / 2) * (1 - (i / 74) * .55), g = 130 + r() * 80;
-    x.strokeStyle = `rgb(${g * .85},${g},${g * .45})`; x.lineWidth = 3;
-    for (const s of [-1, 1]) { x.beginPath(); x.moveTo(px, 32); x.lineTo(px + 12, 32 + s * len); x.stroke(); }
+  if (frond) return frond;
+  // stalk along the middle, about 60 narrow leaflets a side sweeping forward, some split or missing
+  const W = 1024, H = 256, [c, x] = canvas(W, H), r = rng(2); x.clearRect(0, 0, W, H); x.lineCap = 'round';
+  for (let i = 0; i < 62; i++) for (const s of [-1, 1]) {
+    if (r() < .05) continue;
+    const t = i / 62, x0 = 40 + t * 950 + r() * 6, len = H * .47 * Math.min(1, .5 + t * 2.4) * Math.min(1, (1.03 - t) * 2.6) * (.86 + r() * .16), lean = 70 + 60 * t + r() * 24, v = 92 + r() * 62, y = r() < .16 ? 34 : 0;
+    x.fillStyle = `rgb(${v * .86 + y},${v + y * .7},${v * .46})`; x.beginPath(); x.moveTo(x0 - 3, H / 2); x.quadraticCurveTo(x0 + lean * .36, H / 2 + s * len * .56, x0 + lean, H / 2 + s * len); x.quadraticCurveTo(x0 + lean * .52, H / 2 + s * len * .5, x0 + 4, H / 2); x.fill();
   }
-  x.strokeStyle = '#b5a45c'; x.lineWidth = 4; x.beginPath(); x.moveTo(0, 32); x.lineTo(250, 32); x.stroke();
-  return tex(c, false);
+  x.strokeStyle = 'rgb(168,152,84)'; x.lineWidth = 7; x.beginPath(); x.moveTo(0, H / 2); x.lineTo(W - 24, H / 2); x.stroke();
+  frond = new THREE.CanvasTexture(c); frond.colorSpace = THREE.SRGBColorSpace; frond.anisotropy = 4; return frond;
 }
+let frond: THREE.Texture | null = null;
 
 export function grassTexture(): THREE.Texture {
   const [c, x] = canvas(128, 128), r = rng(9);

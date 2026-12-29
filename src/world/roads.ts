@@ -32,6 +32,7 @@ const PATCHES: { k: Kind; p: number[][]; h: [number, number] }[] = [
   { k: Kind.Gravel, h: [1.75, 3.1], p: [[-178.34, -819.08], [-177.14, -819.18], [-175.65, -819.3], [-174.05, -819.43]] },
   { k: Kind.Gravel, h: [1.45, 2.6], p: [[-169.21, -836.96], [-170.4, -837.13], [-171.59, -837.29], [-172.78, -837.45]] },
   { k: Kind.Gravel, h: [1.05, 1.05], p: [[-168.76, -852.24], [-169.29, -848.28], [-169.83, -844.31], [-170.37, -840.35], [-170.91, -836.39], [-171.44, -832.42], [-171.98, -828.46]] },
+  { k: Kind.Lane, h: [1.5, 3.6], p: [[-171.1, -855.4], [-171.2, -857.2], [-171.4, -858.8], [-171.6, -860]] },      // the lane opens out into the main road
   { k: Kind.Straw, h: [5.3, 5.3], p: [[-183.99, -820.66], [-184.21, -823.35], [-184.41, -825.85], [-184.66, -828.84], [-184.86, -831.33]] },
 ];
 
@@ -158,7 +159,7 @@ function surface(maps: RoadMaps, paving: boolean): THREE.Material {
 
 export function buildRoads(world: World, maps: RoadMaps): THREE.Group {
   const group = new THREE.Group(), all = new Ribbon, ballast = new Strip, steel = new Strip, deck = new Strip, masts: number[][] = [];
-  const ways = world.meta.ways.filter(w => w.k !== 'rail').map(w => ({ w, k: w.k === 'primary' || w.k === 'secondary' ? Kind.Main : w.k === 'unknown' || w.k === 'track' ? Kind.Dirt : Kind.Lane })), rank = [Kind.Dirt, Kind.Lane, Kind.Main];
+  const ways = world.meta.ways.filter(w => w.k !== 'rail').map(w => ({ w, k: w.k === 'primary' || w.k === 'secondary' || w.k === 'tertiary' ? Kind.Main : w.k === 'unknown' || w.k === 'track' ? Kind.Dirt : Kind.Lane })), rank = [Kind.Dirt, Kind.Lane, Kind.Main];
   for (const { w, k } of ways.sort((a, b) => rank.indexOf(a.k) - rank.indexOf(b.k) || a.w.w - b.w.w)) {     // big roads paint over small ones
     const { pts, y } = dense(w);
     all.add(pts, () => w.w / 2, VERGE, k, i => y[i] != null, (x, z, i, d) => (y[i] ?? world.heightAt(x, z)) + roadLift(d, w.w / 2));

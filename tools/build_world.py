@@ -72,11 +72,11 @@ roads = [w for w in ways if w["kind"] != "rail"]
 rails = [w for w in ways if w["kind"] == "rail"]
 road_as_mapped = unary_union([w["g"].buffer(w["w"] / 2) for w in roads])      # decides which buildings exist, so house codes never move
 OVER = json.load(open(Path(__file__).parent / "overrides.json"))
-for f in OVER["roads"]:                          # each entry slides one stretch of road east, by an amount given at southings z
-    at, table = shapely.Point(f["near"][0], -f["near"][1]), sorted(f["shift_east"])
+for f in OVER["roads"]:                          # each entry slides one stretch of road: east by an amount given at southings z, or south by an amount given at eastings x
+    at, table = shapely.Point(f["near"][0], -f["near"][1]), sorted(f.get("shift_east") or f["shift_south"])
     w = min(roads, key=lambda w: w["g"].distance(at))
     w["w"] = f.get("width", w["w"])
-    w["g"] = shapely.LineString([(e + float(np.interp(-n, *zip(*table), left=0, right=0)), n) for e, n in w["g"].segmentize(3).coords])
+    w["g"] = shapely.LineString([(e + float(np.interp(-n, *zip(*table), left=0, right=0)), n) if "shift_east" in f else (e, n - float(np.interp(e, *zip(*table), left=0, right=0))) for e, n in w["g"].segmentize(3).coords])
 road_area = unary_union([w["g"].buffer(w["w"] / 2) for w in roads])
 rail_area = unary_union([w["g"].buffer(3) for w in rails])
 print("roads", len(roads), f"{sum(w['g'].length for w in roads) / 1000:.1f} km", "| rails", len(rails))
@@ -218,6 +218,9 @@ dry = ~gi(wet)
 te, tn, th = te[dry], tn[dry], th[dry]
 order = np.lexsort((te, (tn + R) // 100, (te + R) // 100))
 te, tn, th = te[order], tn[order], th[order]
+cleared = [shapely.Polygon([(x, -z) for x, z in f["outline"]]) for f in OVER["cleared"]]      # photos show no tall trees or grass here
+keep = ~np.logical_or.reduce([shapely.contains_xy(p, te, tn) for p in cleared])
+te, tn, th = te[keep], tn[keep], th[keep]
 seen = np.array([t for f in OVER["trees"] for t in f["at"]])                  # trees known from photos
 te, tn, th = np.r_[te, seen[:, 0]], np.r_[tn, -seen[:, 1]], np.r_[th, seen[:, 2]]
 print("trees", len(te), "| median height", np.median(th))
@@ -225,6 +228,7 @@ trees = np.zeros(len(te), dtype=[("x", "<i2"), ("z", "<i2"), ("h", "u1"), ("s", 
 trees["x"], trees["z"] = np.round(te * 10), np.round(-tn * 10)
 trees["h"] = np.clip(np.round(th * 8), 0, 255)
 trees["s"] = np.random.default_rng(7).integers(0, 256, len(te))
+trees["s"][-len(seen):] |= 64                    # photo trees are never drawn as palms
 
 # ---------------------------------------------------------------- ground colour and grass
 S = 1500                                        # 2 m per pixel
@@ -248,6 +252,8 @@ Image.fromarray((np.clip(rgb, 0, 1) * 255).astype(np.uint8)).save(OUT / "ground.
 print(f"  ground.webp: {(OUT / 'ground.webp').stat().st_size / 1024:.0f} KB")
 grass = np.clip((sample(ndvi5, 5, E, Nn) - .28) / .35, 0, 1) * ~wet * ~(bank_road | bank_rail)
 grass *= 1 - np.clip(sample(nd.gaussian_filter((built > 0).astype(np.float32), 3), 1, E, Nn) * 3, 0, 1)
+
+grass *= ~np.logical_or.reduce([shapely.contains_xy(p.buffer(3), E, Nn) for p in cleared])
 
 # ---------------------------------------------------------------- files
 h16 = np.round(ground * 100 + 1000).astype(np.uint16)     # centimetres, +10 m offset

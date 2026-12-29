@@ -9,7 +9,7 @@ import { codeOf, loadWorld, toLatLon, type Building } from './world/data';
 import { buildRoads, loadRoadMaps, roadDetail, roadLift, Roadside } from './world/roads';
 import { buildSky, HAZE, SUN } from './world/sky';
 import { Terrain } from './world/terrain';
-import { noiseTexture } from './world/textures';
+import { noiseTexture, loadPhotos } from './world/textures';
 import { Grass, Trees, type TreeRange } from './world/trees';
 import { buildWater } from './world/water';
 
@@ -23,7 +23,7 @@ const store = { get: (k: string) => { try { return localStorage.getItem(`sarikhu
 
 async function start() {
   const bar = $('#bar'), base = `${import.meta.env.BASE_URL}world/`;
-  const noise = noiseTexture(), [world, ground, roadMaps] = await Promise.all([loadWorld(base, f => { bar.style.width = `${f * 80}%`; }), new THREE.TextureLoader().loadAsync(`${base}ground.webp`), loadRoadMaps(base, noise)]);
+  const noise = noiseTexture(), [world, ground, roadMaps] = await Promise.all([loadWorld(base, f => { bar.style.width = `${f * 80}%`; }), new THREE.TextureLoader().loadAsync(`${base}ground.webp`), loadRoadMaps(base, noise), loadPhotos(base)]);
   $('#loadtext').textContent = 'Building the village…';
   await new Promise(r => setTimeout(r, 30));
 

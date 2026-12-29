@@ -97,6 +97,15 @@ describe('the walker', () => {
   it('keeps the lane where the photos show it, between B-1755 and B-1775', () => {
     const r = world.nearestRoad(-173.6, -816); expect(Math.hypot(r.x + 173.6, r.z + 816)).toBeLessThan(1);
   });
+  it('the mango farm beside B-1775: hedge on both roads, no wild trees or grass, reachable from the yard', async () => {
+    const walk = await visit('B-1775', 0, 0, 1, 0), w = (x: number, z: number, x1: number, z1: number) => walk(x, -z, x1, -z1);      // plain world positions
+    expect(w(-158.6, -859, -158.6, -851.5)).toBeGreaterThan(1.5);   // main road hedge stops you
+    expect(w(-170.5, -850, -165.5, -850)).toBeGreaterThan(1.5);     // lane hedge stops you
+    expect(w(-165.6, -846.5, -164.6, -852)).toBeLessThan(.7);       // free to walk between the plants
+    for (const [x, z] of [[-171.1, -850], [-160, -862.1], [-185, -861.6]]) expect(world.onRoad(x, z)).toBe(true);
+    for (let i = 0; i < world.tx.length; i++) expect(world.tx[i] > -168 && world.tx[i] < -145 && world.tz[i] > -856 && world.tz[i] < -844).toBe(false);
+    expect(world.grass[Math.round((-850 + meta.half) / meta.grid) * meta.n + Math.round((-160 + meta.half) / meta.grid)]).toBe(0);
+  });
   it('knows paving from field, so no grass grows on the road', () => {
     expect(world.onRoad(-173.6, -816)).toBe(true); expect(world.onRoad(-190, -845)).toBe(false);
     const r = world.nearestRoad(200, -60); expect(world.onRoad(r.x, r.z)).toBe(true);

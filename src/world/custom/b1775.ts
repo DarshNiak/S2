@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Building, World } from '../data';
 import { palmParts } from '../trees';
+import { farm } from './farm';
 import { House } from './kit';
 
 /**
@@ -86,10 +87,11 @@ export function b1775(world: World, b: Building): THREE.Group {
 
   // ---- car shed on the left
   const shed = (u: number) => 2.12 + (u + 4.3) * .055;
-  h.quad([[-4.3, shed(-4.3), 8.2], [.6, shed(.6), 8.2], [.6, shed(.6), -1], [-4.3, shed(-4.3), -1]], 0xaeb0aa); h.quad([[-4.3, shed(-4.3) - .02, -1], [.6, shed(.6) - .02, -1], [.6, shed(.6) - .02, 8.2], [-4.3, shed(-4.3) - .02, 8.2]], 0x9a9688);
-  for (let i = 0; i <= 8; i++) { const v = -1 + i * 1.14; h.quad([[-4.3, shed(-4.3) - .06, v], [.6, shed(.6) - .06, v], [.6, shed(.6) - .06, v + .06], [-4.3, shed(-4.3) - .06, v + .06]], RUST); h.quad([[-4.3, shed(-4.3) - .12, v], [.6, shed(.6) - .12, v], [.6, shed(.6), v], [-4.3, shed(-4.3), v]], RUST); }
-  for (const u of [-4.2, -2.6]) for (const v of [-.9, 3.5, 8]) h.box(u, u + .06, -.8, shed(u), v, v + .06, IRON);
-  h.box(-4.3, -.1, -1, -.06, -1, 8.2, 0x8a7a63); h.floor(-4.3, -.1, -1, 8.2, -.06);
+  const B = 6.4, U = -3.1;      // rear corner of the roof, from the balcony photo
+  h.quad([[U, shed(U), B], [.6, shed(.6), B], [.6, shed(.6), -1], [-4.3, shed(-4.3), -1]], 0xaeb0aa); h.quad([[-4.3, shed(-4.3) - .02, -1], [.6, shed(.6) - .02, -1], [.6, shed(.6) - .02, B], [U, shed(U) - .02, B]], 0x9a9688);
+  for (let i = 0; i <= 8; i++) { const v = -1 + i * .915, a = -4.3 + (U + 4.3) * i / 8; h.quad([[a, shed(a) - .06, v], [.6, shed(.6) - .06, v], [.6, shed(.6) - .06, v + .06], [a, shed(a) - .06, v + .06]], RUST); h.quad([[a, shed(a) - .12, v], [.6, shed(.6) - .12, v], [.6, shed(.6), v], [a, shed(a), v]], RUST); }
+  for (const [u, v] of [[-4.2, -.9], [-2.6, -.9], [-3.6, 3], [-3, 6.2], [-1.6, 6.2]]) h.box(u, u + .06, -.8, shed(u), v, v + .06, IRON);
+  h.box(-4.3, -.1, -1, -.06, -1, 6.4, 0x8a7a63); h.floor(-4.3, -.1, -1, 6.4, -.06);
   // parked white saloon, tail towards the lane
   const c0 = -3.35, c1 = -1.68, body = 0xe9ebec, glass = 0x2a3238, g = -.06;
   h.box(c0, c1, g + .24, g + .86, .3, 4.45, body, [c0 + .05, c1 - .05, .34, 4.4]); h.box(c0 + .1, c1 - .1, g + .86, g + 1.36, .85, 3.35, glass, [c0 + .28, c1 - .28, 1.5, 2.75]); h.box(c0 + .27, c1 - .27, g + 1.355, g + 1.42, 1.45, 2.8, body);
@@ -99,8 +101,8 @@ export function b1775(world: World, b: Building): THREE.Group {
   h.block(c0, c1, .3, 4.45, 1.4);
 
   // ---- hedge, gate and palm at the lane
-  const RED = [0x96594e, 0x85524a, 0x94705a, 0x6f7850, 0x7d6250, 0xa0645a], gy = (u: number, v: number) => world.heightAt(...h.at(u, v)) - h.y0;
-  h.hedge(-17, -7.2, -3.1, -7.2, 1, .8, RED, 1); h.hedge(3, -7, 10, -6.8, 1, .8, RED, 2); h.hedge(10, -6.8, 10.2, 5, 1, .8, RED, 3);
+  const RED = [0xc09c8c, 0xa88c78, 0x9c9c78, 0xc8947e], gy = (u: number, v: number) => world.heightAt(...h.at(u, v)) - h.y0;
+  h.group.add(farm(world, h)); h.hedge(3, -7, 10, -6.8, 1, .8, RED, 2); h.hedge(10, -6.8, 10.2, 5, 1, .8, RED, 3);
   const bars = (u0: number, v0: number, u1: number, v1: number, y: number, top: number, n: number) => {
     for (let i = 0; i <= n; i++) { const u = u0 + (u1 - u0) * i / n, v = v0 + (v1 - v0) * i / n; h.box(u - .02, u + .02, y + .08, y + top, v - .02, v + .02, IRON); }
     for (const q of [.12, top - .06]) h.box(Math.min(u0, u1) - .02, Math.max(u0, u1) + .02, y + q, y + q + .06, Math.min(v0, v1) - .02, Math.max(v0, v1) + .02, IRON);

@@ -128,9 +128,9 @@ export function b1755(world: World, b: Building): THREE.Group {
   }, 2.5, .86, 4);
 
   // ---- hedges and poles along the lane
-  const GREEN = [0x8d8660, 0x9a9168, 0xa79a6c, 0x756f50, 0xb8a676];
+  const GREEN = [0x8c9c78, 0x7c9068, 0x98a080, 0x6c8058, 0xa09c78];
   h.thicket([[-7, -5.9], [0, -5.9], [7.1, -5.7]], 1.15, .85, GREEN, 11); h.thicket([[12.1, -5.9], [14.6, -6.8], [17.5, -7.5], [21, -8.1]], 1.75, .95, GREEN, 12);
-  h.thicket([[-9, -13.2], [-3, -13.6], [4, -14.3], [9.4, -14.9], [13, -15.6]], 2.2, 1.6, [0x85875c, 0x9a9a62, 0xb0aa6c, 0x6e7350, 0xc2b87a], 13);      // wild growth on the B-1775 side
+  h.thicket([[-9, -13.2], [-3, -13.6], [4, -14.3], [9.4, -14.9], [13, -15.6]], 2.2, 1.6, [0x84986c, 0x748c5c, 0x90a074, 0x647c50, 0xa0a47c], 13);      // wild growth on the B-1775 side
   const pole = (u: number, v: number, H: number, r: number, c: number) => { h.mesh(new THREE.CylinderGeometry(r * .75, r, H, 10), new THREE.MeshLambertMaterial({ color: c }), u, g(u, v) + H / 2 - .1, v); h.block(u - r, u + r, v - r, v + r, H); };
   pole(.1, -7.1, 7.8, .13, 0x6d5442); pole(10.7, -11.4, 7.4, .14, 0x5d5348); pole(14.1, -13.1, 4.6, .07, 0x8b8f8d);
   h.box(-.2, .3, 7.35, 7.45, -7.2, -6.9, IRON); h.box(10.2, 11.2, 7, 7.1, -11.45, -11.35, IRON); h.box(-.2, .4, g(0, -7) + 2.3, g(0, -7) + 3, -7.28, -7.25, 0xe2d23a);      // yellow board, left blank

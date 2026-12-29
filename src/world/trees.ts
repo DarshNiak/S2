@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { World } from './data';
-import { frondTexture, grassTexture, leafTexture, rng } from './textures';
+import { frondTexture, grassTexture, photo, rng } from './textures';
 
 /** Merges simple parts into one indexed geometry with vertex colours. part = 0 bark (untextured), 1 leaves. */
 class Parts {
@@ -23,21 +23,45 @@ class Parts {
 }
 const unit = (x: number, y: number, z: number): [number, number, number] => { const l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; };
 
-/** Round orchard tree (mango, chikoo) 1 m tall, made of leaf cards; scaled to the measured height. */
-function broadleaf(cards: number, size: number, seed: number, trunk: boolean): [THREE.BufferGeometry, THREE.BufferGeometry | null] {
-  const r = rng(seed), leaf = new Parts, C = [0, .64, 0], R = [.36, .35, .36];
-  const shade = (x: number, y: number, z: number): [number, number, number] => { const d = Math.hypot(x / R[0], (y - C[1]) / R[1], z / R[2]), k = (.34 + .42 * Math.min(1, d)) * (.72 + .5 * (y - .3)); return [.40 * k, .50 * k, .24 * k]; };
-  const N = (x: number, y: number, z: number) => unit(x, (y - C[1]) * 1.1 + .16, z);
+/** Place of a leaf card inside the photo sheet: row 0 mango, 1 hedge, 2 teak, 3 guava; any of the four sprays. */
+export const leafCell = (row: number, i: number, u: number, v: number): [number, number] => [((i & 3) + .01 + u * .98) / 4, (3 - row + .01 + v * .98) / 4];
+let leafMaterial: THREE.MeshLambertMaterial | null = null;
+/** Photo leaves for everything that does not sway: both faces are lit as part of the crown. */
+export function foliage(): THREE.MeshLambertMaterial {
+  if (leafMaterial) return leafMaterial;
+  leafMaterial = new THREE.MeshLambertMaterial({ map: photo('leaves'), alphaTest: .35, vertexColors: true, side: THREE.DoubleSide });
+  leafMaterial.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;', 'float faceDirection = 1.0;').replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);'); };
+  return leafMaterial;
+}
+/** One spray of photo leaves at a point, leaning outwards but never lying flat, so the outline stays ragged. */
+function spray(p: Parts, r: () => number, row: number, i: number, at: number[], out: number[], size: number, wild: number, shade: (x: number, y: number, z: number) => [number, number, number], normal: (x: number, y: number, z: number) => [number, number, number]) {
+  const g = new THREE.PlaneGeometry(size, size), t = g.attributes.uv, o = new THREE.Object3D(); for (let q = 0; q < 4; q++) t.setXY(q, ...leafCell(row, i, t.getX(q), t.getY(q)));
+  o.position.set(at[0], at[1], at[2]); o.lookAt(at[0] + out[0] + (r() - .5) * wild, at[1] + out[1] + (r() - .5) * wild, at[2] + out[2] + (r() - .5) * wild); o.rotateZ(r() * 6.3); o.updateMatrix(); p.add(g.applyMatrix4(o.matrix), shade, normal);
+}
+/** Leafy ball of radius 1 made of photo sprays, bright on top and dark inside and below. */
+export function leafBall(row: number, cards: number, size: number, seed: number): THREE.BufferGeometry {
+  const r = rng(seed), p = new Parts;
   for (let i = 0; i < cards; i++) {
-    const v = 1 - 2 * (i + .5) / cards, a = i * 2.39996 + r(), s = Math.sqrt(1 - v * v), k = .62 + r() * .34;
-    const g = new THREE.PlaneGeometry(size, size), o = new THREE.Object3D(); o.position.set(Math.cos(a) * s * R[0] * k, C[1] + v * R[1] * k, Math.sin(a) * s * R[2] * k);
-    o.lookAt(o.position.x * 2.4 + (r() - .5) * .5, C[1] + (o.position.y - C[1]) * 2.4 + (r() - .5) * .5, o.position.z * 2.4 + (r() - .5) * .5); o.rotateZ(r() * 6); o.updateMatrix();
-    leaf.add(g.applyMatrix4(o.matrix), shade, N);
+    const v = 1 - 2 * (i + .5) / cards, a = i * 2.39996 + r(), s = Math.sqrt(1 - v * v), k = .55 + r() * .5, e = size * (.75 + r() * .5), d = [Math.cos(a) * s, v, Math.sin(a) * s];
+    spray(p, r, row, i, d.map(q => q * k), [d[0], d[1] + .3, d[2]], e, 2.4, (x, y, z) => { const l = (.24 + .68 * Math.min(1.1, Math.hypot(x, y, z))) * (.8 + .32 * y); return [l, l, l]; }, (x, y, z) => unit(x, y + .35, z));
+  }
+  return p.geometry();
+}
+
+/** Wide orchard tree (mango, chikoo) 1 m tall: a crown of several uneven lobes reaching low, as in the photos; scaled to the measured height. */
+function broadleaf(cards: number, size: number, trunk: boolean): [THREE.BufferGeometry, THREE.BufferGeometry | null] {
+  const q = rng(77), lobes = [[0, .72, 0, .25]], leaf = new Parts, r = rng(cards);      // same lobes at every detail level
+  for (let i = 0; i < 8; i++) { const a = i * 2.4 + q() * .5, low = i % 2; lobes.push([Math.cos(a) * (.2 + low * .06), .5 - low * .15 + q() * .1, Math.sin(a) * (.2 + low * .06), .16 + q() * .06]); }
+  const shade = (x: number, y: number, z: number): [number, number, number] => { const d = Math.hypot(x / .42, (y - .5) / .46, z / .42), k = (.2 + .66 * Math.min(1.05, d)) * (.56 + .56 * y); return [.80 * k, .96 * k, .72 * k]; };
+  for (let i = 0; i < cards; i++) {
+    const L = lobes[i % lobes.length], j = Math.floor(i / lobes.length), v = 1 - 1.6 * (j + .35) / Math.ceil(cards / lobes.length), a = j * 2.4 + i, s = Math.sqrt(Math.max(0, 1 - v * v)), k = L[3] * (.72 + r() * .28), d = [Math.cos(a) * s, v, Math.sin(a) * s];
+    spray(leaf, r, 0, i, [L[0] + d[0] * k, L[1] + d[1] * k, L[2] + d[2] * k], [d[0] + L[0] * 2, d[1] + .3, d[2] + L[2] * 2], size * (.85 + r() * .3), 1.5, shade, (x, y, z) => unit(x + d[0] * .12, y - .42 + d[1] * .12, z + d[2] * .12));
   }
   if (!trunk) return [leaf.geometry(), null];
-  const wood = new Parts, bark = (): [number, number, number] => [.30, .22, .15];
-  wood.add(new THREE.CylinderGeometry(.016, .026, .46, 7).translate(0, .21, 0), bark, undefined, [.5, .5]);
-  for (let i = 0; i < 4; i++) wood.add(new THREE.CylinderGeometry(.007, .014, .36, 5).translate(0, .18, 0).rotateZ(.62).rotateY(i * 1.6 + .4).translate(0, .36, 0), bark, undefined, [.5, .5]);
+  const wood = new Parts, dark = (): [number, number, number] => [.05, .075, .028], bark = (): [number, number, number] => [.13, .105, .085];
+  for (const L of cards > 100 ? lobes : lobes.slice(0, 5)) wood.add(new THREE.IcosahedronGeometry(L[3] * .52, 0).translate(L[0], L[1], L[2]), dark, undefined, [.5, .5]);
+  wood.add(new THREE.CylinderGeometry(.018, .03, .46, 7).translate(0, .21, 0), bark, undefined, [.5, .5]);
+  for (let i = 0; i < 4; i++) wood.add(new THREE.CylinderGeometry(.008, .016, .36, 5).translate(0, .18, 0).rotateZ(.62).rotateY(i * 1.6 + .4).translate(0, .26, 0), bark, undefined, [.5, .5]);
   return [leaf.geometry(), wood.geometry()];
 }
 
@@ -46,18 +70,18 @@ function palm(fronds: number, seg: number, wide = .16): [THREE.BufferGeometry, T
   const leaf = new Parts, wood = new Parts, r = rng(4), bend = (y: number) => .05 * y * y;
   const t = new THREE.CylinderGeometry(.011, .017, .9, 7, 6).translate(0, .45, 0), p = t.attributes.position;
   for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) + bend(p.getY(i)));
-  wood.add(t, (_x, y) => { const k = .8 + .2 * Math.sin(y * 90); return [.42 * k, .36 * k, .28 * k]; }, undefined, [.5, .5]);
+  wood.add(t, (_x, y) => { const k = .8 + .2 * Math.sin(y * 90); return [.27 * k, .235 * k, .20 * k]; }, undefined, [.5, .5]);
   for (let i = 0; i < fronds; i++) {
-    const g = new THREE.PlaneGeometry(.40, wide, seg, 2).rotateX(-Math.PI / 2).translate(.2, 0, 0), q = g.attributes.position, up = 1.35 - 2.3 * ((i * .618) % 1), a = i * 2.39996 + r() * .3;
-    for (let k = 0; k < q.count; k++) { const x = q.getX(k); q.setY(k, x * up - x * x * (up > 0 ? 2.6 : 1.1) - Math.abs(q.getZ(k)) * .5); q.setX(k, x * (1 - Math.abs(up) * .32)); }
-    leaf.add(g.rotateY(a).translate(bend(.9), .9, 0), (x, _y, z) => { const k = .5 + Math.hypot(x, z) * .8; return [.48 * k, .58 * k, .26 * k]; }, (x, _y, z) => unit(x, .35, z));
+    const g = new THREE.PlaneGeometry(.40, wide, seg, 2).rotateX(-Math.PI / 2).translate(.2, 0, 0), q = g.attributes.position, up = 1.8 - 2.5 * (i + .5) / fronds, a = i * 2.39996 + r() * .3;
+    for (let k = 0; k < q.count; k++) { const x = q.getX(k); q.setY(k, x * up - x * x * (up > 0 ? 2.9 : 1.3) - Math.abs(q.getZ(k)) * .5); q.setX(k, x * (1 - Math.min(.55, Math.abs(up) * .32))); }
+    leaf.add(g.rotateY(a).translate(bend(.9), .9, 0), (x, y, z) => { const k = .5 + Math.hypot(x, z) * .8; const e = Math.max(0, .84 - y) * 5; return [(.80 + e * .35) * k, (.86 + e * .1) * k, .62 * k]; }, (x, _y, z) => unit(x, .35, z));
   }
   return [leaf.geometry(), wood.geometry()];
 }
 
 /** One detailed coconut palm, 1 unit tall, for photo-built places. */
 export function palmParts(): THREE.Mesh[] {
-  const [leaf, wood] = palm(30, 9, .1), l = new THREE.MeshLambertMaterial({ map: frondTexture(), alphaTest: .35, vertexColors: true, side: THREE.DoubleSide });
+  const [leaf, wood] = palm(34, 9, .13), l = new THREE.MeshLambertMaterial({ map: frondTexture(), alphaTest: .35, vertexColors: true, side: THREE.DoubleSide });
   return [new THREE.Mesh(leaf, l), new THREE.Mesh(wood, new THREE.MeshLambertMaterial({ vertexColors: true }))].map(m => { m.castShadow = true; return m; });
 }
 
@@ -72,18 +96,18 @@ export class Trees {
 
   constructor(private world: World, time: { value: number }) {
     this.uTime = time;
-    const lm = this.leafMat(leafTexture(), .45), fm = this.leafMat(frondTexture(), .35), wood = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const lm = this.leafMat(photo('leaves'), .35), fm = this.leafMat(frondTexture(), .35), wood = new THREE.MeshLambertMaterial({ vertexColors: true });
     const make = (g: THREE.BufferGeometry | null, m: THREE.Material, max: number, shadow: boolean): Layer | null => {
       if (!g) return null;
       const mesh = new THREE.InstancedMesh(g, m, max); mesh.frustumCulled = false; mesh.castShadow = shadow; mesh.receiveShadow = false; mesh.count = 0;
       mesh.setColorAt(0, new THREE.Color(1, 1, 1)); this.group.add(mesh); return { mesh, n: 0 };
     };
     const set = (a: (Layer | null)[]) => a.filter((l): l is Layer => !!l), max = world.meta.treeCount;
-    const [l0, w0] = broadleaf(84, .27, 1, true), [l1, w1] = broadleaf(18, .46, 2, true), [p0, q0] = palm(17, 6), [p1, q1] = palm(9, 3);
+    const [l0, w0] = broadleaf(153, .215, true), [l1, w1] = broadleaf(45, .31, true), [p0, q0] = palm(22, 6, .15), [p1, q1] = palm(12, 3, .17);
     const blob = (detail: number) => {      // distant crown: a lumpy ball standing on its trunk
       const p = new Parts, g = new THREE.IcosahedronGeometry(1, detail), q = g.attributes.position;
       for (let i = 0; i < q.count; i++) { const [x, y, z] = [q.getX(i), q.getY(i), q.getZ(i)], k = detail ? 1 + .13 * Math.sin(x * 5 + 1) * Math.cos(z * 6 + y * 4) : 1.03; q.setXYZ(i, x * .40 * k, .60 + y * .39 * k, z * .40 * k); }
-      p.add(g, (x, y, z) => { const k = (.20 + .34 * y) * (1 + .3 * Math.sin(x * 31 + y * 23) * Math.sin(z * 29 + y * 17)); return [.30 * k, .44 * k, .15 * k]; }, (x, y, z) => unit(x, y - .46, z), [.5, .5]);
+      p.add(g, (x, y, z) => { const k = (.20 + .34 * y) * (1 + .3 * Math.sin(x * 31 + y * 23) * Math.sin(z * 29 + y * 17)); return [.32 * k, .40 * k, .19 * k]; }, (x, y, z) => unit(x, y - .46, z), [.5, .5]);
       if (detail) p.add(new THREE.CylinderGeometry(.016, .024, .3, 4, 1, true).translate(0, .14, 0), () => [.16, .12, .08], undefined, [.5, .5]);
       return p.geometry();
     };
@@ -117,7 +141,7 @@ export class Trees {
       const a = s * .3927 + i, w = isPalm ? 1 : .85 + ((s * 7) % 32) / 90, cs = Math.cos(a) * h * w, sn = Math.sin(a) * h * w;
       const slim = isPalm && lod >= 2 ? .5 : 1;
       m.set(cs * slim, 0, sn * slim, tx[i], 0, h * 1.04, 0, this.world.heightAt(tx[i], tz[i]) - .05, -sn * slim, 0, cs * slim, tz[i], 0, 0, 0, 1);
-      const v = .82 + ((s * 13) % 64) / 180; c.setRGB(v * (.94 + (s % 9) * .028), v * .91, v * .84);
+      const v = .82 + ((s * 13) % 64) / 180; c.setRGB(v * (.74 + (s % 9) * .025), v * .92, v * .80);
       for (const l of layers) if (l.n < l.mesh.instanceMatrix.count) { l.mesh.setMatrixAt(l.n, m); l.mesh.setColorAt(l.n++, c); }
     }
     for (const l of all) { l.mesh.count = l.n; l.mesh.instanceMatrix.needsUpdate = true; if (l.mesh.instanceColor) l.mesh.instanceColor.needsUpdate = true; }
