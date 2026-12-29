@@ -42,17 +42,23 @@ function broadleaf(cards: number, size: number, seed: number, trunk: boolean): [
 }
 
 /** Coconut palm, 1 unit tall. */
-function palm(fronds: number, seg: number): [THREE.BufferGeometry, THREE.BufferGeometry] {
+function palm(fronds: number, seg: number, wide = .16): [THREE.BufferGeometry, THREE.BufferGeometry] {
   const leaf = new Parts, wood = new Parts, r = rng(4), bend = (y: number) => .05 * y * y;
   const t = new THREE.CylinderGeometry(.011, .017, .9, 7, 6).translate(0, .45, 0), p = t.attributes.position;
   for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) + bend(p.getY(i)));
   wood.add(t, (_x, y) => { const k = .8 + .2 * Math.sin(y * 90); return [.42 * k, .36 * k, .28 * k]; }, undefined, [.5, .5]);
   for (let i = 0; i < fronds; i++) {
-    const g = new THREE.PlaneGeometry(.40, .16, seg, 2).rotateX(-Math.PI / 2).translate(.2, 0, 0), q = g.attributes.position, up = .75 - 1.35 * ((i * .618) % 1), a = i * 2.39996 + r() * .3;
-    for (let k = 0; k < q.count; k++) { const x = q.getX(k); q.setY(k, x * up - x * x * 1.35 - Math.abs(q.getZ(k)) * .55); }
+    const g = new THREE.PlaneGeometry(.40, wide, seg, 2).rotateX(-Math.PI / 2).translate(.2, 0, 0), q = g.attributes.position, up = 1.35 - 2.3 * ((i * .618) % 1), a = i * 2.39996 + r() * .3;
+    for (let k = 0; k < q.count; k++) { const x = q.getX(k); q.setY(k, x * up - x * x * (up > 0 ? 2.6 : 1.1) - Math.abs(q.getZ(k)) * .5); q.setX(k, x * (1 - Math.abs(up) * .32)); }
     leaf.add(g.rotateY(a).translate(bend(.9), .9, 0), (x, _y, z) => { const k = .5 + Math.hypot(x, z) * .8; return [.48 * k, .58 * k, .26 * k]; }, (x, _y, z) => unit(x, .35, z));
   }
   return [leaf.geometry(), wood.geometry()];
+}
+
+/** One detailed coconut palm, 1 unit tall, for photo-built places. */
+export function palmParts(): THREE.Mesh[] {
+  const [leaf, wood] = palm(30, 9, .1), l = new THREE.MeshLambertMaterial({ map: frondTexture(), alphaTest: .35, vertexColors: true, side: THREE.DoubleSide });
+  return [new THREE.Mesh(leaf, l), new THREE.Mesh(wood, new THREE.MeshLambertMaterial({ vertexColors: true }))].map(m => { m.castShadow = true; return m; });
 }
 
 interface Layer { mesh: THREE.InstancedMesh; n: number }

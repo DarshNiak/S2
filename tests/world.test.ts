@@ -70,6 +70,19 @@ describe('the walker', () => {
     }
     expect(bad).toEqual([]);
   });
+  it('B-1775, built from photos: closed walls, open parking', async () => {
+    const { b1775 } = await import('../src/world/custom/b1775'), own = fresh(), b = own.buildings.find(q => codeOf(q) === 'B-1775')!;
+    const g = globalThis as { document?: unknown }, had = g.document;
+    g.document = { createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => ({ addColorStop() {} }), set: () => true }) }) };
+    try { b1775(own, b); } finally { g.document = had; }
+    const [nx, nz, sx, sz] = b.pts.slice(4, 8), l = Math.hypot(sx - nx, sz - nz), ux = (sx - nx) / l, uz = (sz - nz) / l, ox = sx - ux * 6.6, oz = sz - uz * 6.6;
+    const at = (u: number, v: number): [number, number] => [ox + ux * u + uz * v, oz + uz * u - ux * v];
+    const walk = (u: number, v: number, u1: number, v1: number) => { const w = new Walker(own, ...at(u, v)), [x, z] = at(u1, v1); for (let i = 0; i < 150; i++) w.step(1 / 30, { x: x - w.x, z: z - w.z, run: true, jump: false }); return Math.hypot(w.x - x, w.z - z); };
+    expect(walk(1.8, -4, 1.8, 6)).toBeLessThan(.7);          // in under the house
+    expect(walk(.6, -10, .6, -3)).toBeLessThan(.7);          // in through the open gate leaf
+    expect(walk(5, -4, 5, 1.2)).toBeGreaterThan(.9);         // slotted front wall stops you
+    expect(walk(9, 8, 5.5, 8)).toBeGreaterThan(.9);          // side wall stops you
+  });
   it('stops at deep water', () => {
     const { n, grid, half } = meta; let deep = 0; for (let i = 0; i < n * n; i++) if (world.level[i] - world.h[i] > (world.level[deep] - world.h[deep] || 0)) deep = i;
     const x = (deep % n) * grid - half, z = Math.floor(deep / n) * grid - half, w = new Walker(world, x, z - 250); w.place(x, z - 250); let max = 0;

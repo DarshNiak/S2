@@ -99,6 +99,16 @@ export function roadTexture(kind: RoadKind): THREE.Texture {
   return t;
 }
 
+/** Weathered plaster, near white, tiles every 3.3 m. */
+export function plasterTexture(): THREE.Texture {
+  const S = 512, [c, x] = canvas(S, S), r = rng(77);
+  x.fillStyle = '#f4f3f0'; x.fillRect(0, 0, S, S);
+  for (let i = 0; i < 90; i++) { x.fillStyle = `rgba(${r() < .6 ? '125,125,110' : '255,255,255'},.045)`; x.beginPath(); x.ellipse(r() * S, r() * S, 15 + r() * 55, 20 + r() * 70, 0, 0, 7); x.fill(); }
+  for (let i = 0; i < 160; i++) { const y = r() * S, h = 20 + r() * 90; x.fillStyle = `rgba(80,82,72,${r() * .055})`; x.fillRect(r() * S, y, 1 + r() * 3, h); }
+  for (let i = 0; i < 9000; i++) { x.fillStyle = `rgba(${r() < .5 ? '90,90,80' : '255,255,255'},.13)`; x.fillRect(r() * S, r() * S, 1 + r() * 2, 1 + r() * 2); }
+  const t = tex(c); t.anisotropy = 8; return t;
+}
+
 /** Four 3 m wall bays side by side: plain, window, door, wide window. Plaster is near white so vertex colour can paint it. */
 export function facadeTexture(): THREE.Texture {
   const T = 256, [c, x] = canvas(T * 4, T), r = rng(21);

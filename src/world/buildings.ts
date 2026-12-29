@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Building, World } from './data';
-import { bounds, closest } from './data';
+import { bounds, closest, codeOf } from './data';
+import { CUSTOM } from './custom';
 import { facadeTexture, rng, roofTexture } from './textures';
 
 const PAINT = [0xf3efe6, 0xf0e4c8, 0xf4dfa6, 0xcfe3cf, 0xbcd9dc, 0xf0c9b8, 0xe9d3df, 0xd9d2c4, 0xf2c98f, 0xb9b4aa, 0xc9d7ea, 0xe8b9a0];
@@ -106,7 +107,7 @@ export function buildBuildings(world: World): { group: THREE.Group; update(x: nu
   const list: { x: number; z: number; g: THREE.Group }[] = [];
   for (const [k, bs] of cells) {
     const wall = new Mesh3, roof = new Mesh3, g = new THREE.Group(), [ix, iz] = k.split(',').map(Number);
-    for (const b of bs) house(b, world, wall, roof);
+    for (const b of bs) { const own = CUSTOM[codeOf(b)]; if (own) g.add(own(world, b)); else house(b, world, wall, roof); }
     for (const [m, mat] of [[wall, wm], [roof, rm]] as const) if (m.idx.length) { const o = new THREE.Mesh(m.geometry(), mat); o.castShadow = o.receiveShadow = true; g.add(o); }
     group.add(g); list.push({ x: (ix + .5) * S, z: (iz + .5) * S, g });
   }

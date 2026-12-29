@@ -6,7 +6,10 @@ export interface Meta {
   half: number; grid: number; n: number; lat: number; lon: number; treeCount: number; buildingCount: number;
   ways: Way[]; villages: { n: string; p: number[]; at?: number[]; ok?: boolean }[]; places: Place[];
 }
-export interface Building { pts: number[]; h: number; id: number }
+/** `open`: a photo-built house that supplies its own walls through World.extra. */
+export interface Building { pts: number[]; h: number; id: number; open?: boolean }
+/** Obstacle; with `lo` it hangs that high above the ground, so people pass below it. */
+export interface Block { pts: number[]; h: number; lo?: number }
 
 export const CELL = 20;
 
@@ -52,6 +55,7 @@ interface Platform { pts: number[]; y: number }
 export class World {
   readonly buildings: Building[] = [];
   readonly solids = new Grid<Building>();
+  readonly extra = new Grid<Block>();
   readonly trunks = new Grid<number>();
   readonly platforms = new Grid<Platform>();
   private decks = new Grid<Deck>();
@@ -112,11 +116,16 @@ export class World {
     return y;
   }
 
+  private *walls(x: number, z: number, r: number): Generator<Block> {
+    for (const b of this.solids.near(x, z, r)) if (!b.open) yield b;
+    for (const b of this.extra.near(x, z, r)) if (!b.lo) yield b;
+  }
+
   /** Pushes a circle out of walls and tree trunks. */
   resolve(x: number, z: number, r: number, feet: number): [number, number] {
     for (let pass = 0; pass < 3; pass++) {
       let moved = false;
-      for (const b of this.solids.near(x, z, r)) {
+      for (const b of this.walls(x, z, r)) {
         if (feet > this.heightAt(x, z) + b.h + 1) continue;
         const inside = inPoly(b.pts, x, z);
         let best: [number, number, number, number] | null = null, p = b.pts;
@@ -149,11 +158,13 @@ export class World {
   }
 
   /** False where a walker's centre would be inside a house (houses can stand closer together than a person is wide). */
-  free(x: number, z: number): boolean { return !this.solids.at(x, z).some(b => inPoly(b.pts, x, z)); }
+  free(x: number, z: number): boolean { for (const b of this.walls(x, z, 0)) if (inPoly(b.pts, x, z)) return false; return true; }
 
   /** True if a point is inside a building's volume (used by the camera). */
   blocked(x: number, y: number, z: number): boolean {
-    for (const b of this.solids.at(x, z)) if (y < this.heightAt(x, z) + b.h + .6 && inPoly(b.pts, x, z)) return true;
+    const g = this.heightAt(x, z);
+    for (const b of this.solids.at(x, z)) if (!b.open && y < g + b.h + .6 && inPoly(b.pts, x, z)) return true;
+    for (const b of this.extra.at(x, z)) if (y < g + b.h + .2 && y > g + (b.lo ?? 0) - .15 && inPoly(b.pts, x, z)) return true;
     return false;
   }
 
