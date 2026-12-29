@@ -70,18 +70,32 @@ describe('the walker', () => {
     }
     expect(bad).toEqual([]);
   });
-  it('B-1775, built from photos: closed walls, open parking', async () => {
-    const { b1775 } = await import('../src/world/custom/b1775'), own = fresh(), b = own.buildings.find(q => codeOf(q) === 'B-1775')!;
-    const g = globalThis as { document?: unknown }, had = g.document;
+  /** Builds one photo-made house in a fresh world; returns how far from the target a runner ends up. */
+  const visit = async (code: string, ox: number, oz: number, ux: number, uz: number) => {
+    const { CUSTOM } = await import('../src/world/custom'), own = fresh(), g = globalThis as { document?: unknown }, had = g.document;
     g.document = { createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => ({ addColorStop() {} }), set: () => true }) }) };
-    try { b1775(own, b); } finally { g.document = had; }
-    const [nx, nz, sx, sz] = b.pts.slice(4, 8), l = Math.hypot(sx - nx, sz - nz), ux = (sx - nx) / l, uz = (sz - nz) / l, ox = sx - ux * 6.6, oz = sz - uz * 6.6;
+    try { CUSTOM[code](own, own.buildings.find(q => codeOf(q) === code)!); } finally { g.document = had; }
     const at = (u: number, v: number): [number, number] => [ox + ux * u + uz * v, oz + uz * u - ux * v];
-    const walk = (u: number, v: number, u1: number, v1: number) => { const w = new Walker(own, ...at(u, v)), [x, z] = at(u1, v1); for (let i = 0; i < 150; i++) w.step(1 / 30, { x: x - w.x, z: z - w.z, run: true, jump: false }); return Math.hypot(w.x - x, w.z - z); };
+    return (u: number, v: number, u1: number, v1: number) => { const w = new Walker(own, ...at(u, v)), [x, z] = at(u1, v1); for (let i = 0; i < 150; i++) w.step(1 / 30, { x: x - w.x, z: z - w.z, run: true, jump: false }); return Math.hypot(w.x - x, w.z - z); };
+  };
+  it('B-1775, built from photos: closed walls, open parking', async () => {
+    const [nx, nz, sx, sz] = world.buildings.find(q => codeOf(q) === 'B-1775')!.pts.slice(4, 8), l = Math.hypot(sx - nx, sz - nz), ux = (sx - nx) / l, uz = (sz - nz) / l;
+    const walk = await visit('B-1775', sx - ux * 6.6, sz - uz * 6.6, ux, uz);
     expect(walk(1.8, -4, 1.8, 6)).toBeLessThan(.7);          // in under the house
     expect(walk(.6, -10, .6, -3)).toBeLessThan(.7);          // in through the open gate leaf
     expect(walk(5, -4, 5, 1.2)).toBeGreaterThan(.9);         // slotted front wall stops you
     expect(walk(9, 8, 5.5, 8)).toBeGreaterThan(.9);          // side wall stops you
+  });
+  it('B-1755, built from a photo: gate and porch open, walls closed', async () => {
+    const a = -4.7 * Math.PI / 180, walk = await visit('B-1755', -182.82, -808.92, Math.sin(a), -Math.cos(a));
+    expect(walk(10.5, -8, 10.1, -3.9)).toBeLessThan(.7);     // in through the open gate leaf
+    expect(walk(7.8, -3, 4.6, 1)).toBeLessThan(.7);          // across the yard to the porch
+    expect(walk(2.6, -3, 2.6, 1.5)).toBeLessThan(.7);        // up the steps
+    expect(walk(8.8, -8, 8.8, -3)).toBeGreaterThan(1.5);     // closed gate leaf stops you
+    expect(walk(11, 7, 7, 7)).toBeGreaterThan(1);            // side wall stops you
+  });
+  it('keeps the lane where the photos show it, between B-1755 and B-1775', () => {
+    const r = world.nearestRoad(-173.6, -816); expect(Math.hypot(r.x + 173.6, r.z + 816)).toBeLessThan(1);
   });
   it('stops at deep water', () => {
     const { n, grid, half } = meta; let deep = 0; for (let i = 0; i < n * n; i++) if (world.level[i] - world.h[i] > (world.level[deep] - world.h[deep] || 0)) deep = i;

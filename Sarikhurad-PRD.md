@@ -93,7 +93,7 @@ Do not photograph people or private interiors for the game without their agreeme
 - **Layout:** `src/world/` (data and scenery), `src/player/` (movement and body), `src/input.ts`, `src/ui/`, `tools/` (map pipeline), `tests/`.
 - **Rule:** `src/world/data.ts` and `src/player/controller.ts` contain no drawing code, so tests and a future multiplayer server can use them.
 - **Corrections** live in `tools/overrides.json`, applied after the satellite data, so rebuilding never erases them. It holds the village outline.
-- **Houses from photos** live in `src/world/custom/`, one file per house code, built with a small kit of walls, openings, railings and windows. Two photos from different corners are solved together to get each position in metres. Each file says what was measured and what was not seen. First one: B-1775. Photos themselves, name plates, number plates and people never go in the repository.
+- **Houses from photos** live in `src/world/custom/`, one file per house code, built with a small kit of walls, openings, railings and windows. Two photos from different corners are solved together to get each position in metres. Each file says what was measured and what was not seen. Done: B-1775, B-1755. Photos also correct the map: the lane between those two moved about 5 m east. Photos themselves, name plates, number plates and people never go in the repository.
 - **Publishing:** each push runs tests, builds, and publishes to the `gh-pages` branch, exactly as Rooftop Acres does.
 - **Tests:** `npm test` checks scale, positions, speeds, collisions and water; `npm run e2e` plays the built game with real touch input.
 

@@ -70,6 +70,12 @@ for r in rows("segment"):
         ways.append(dict(kind=kind, w=w, name=name, g=g))
 roads = [w for w in ways if w["kind"] != "rail"]
 rails = [w for w in ways if w["kind"] == "rail"]
+road_as_mapped = unary_union([w["g"].buffer(w["w"] / 2) for w in roads])      # decides which buildings exist, so house codes never move
+OVER = json.load(open(Path(__file__).parent / "overrides.json"))
+for f in OVER["roads"]:                          # each entry slides one stretch of road east, by an amount given at southings z
+    at, table = shapely.Point(f["near"][0], -f["near"][1]), sorted(f["shift_east"])
+    w = min(roads, key=lambda w: w["g"].distance(at))
+    w["g"] = shapely.LineString([(e + float(np.interp(-n, *zip(*table), left=0, right=0)), n) for e, n in w["g"].segmentize(3).coords])
 road_area = unary_union([w["g"].buffer(w["w"] / 2) for w in roads])
 rail_area = unary_union([w["g"].buffer(3) for w in rails])
 print("roads", len(roads), f"{sum(w['g'].length for w in roads) / 1000:.1f} km", "| rails", len(rails))
@@ -83,7 +89,7 @@ for r in rows("building"):
         if not WORLD.contains(p) or p.area < 6:
             continue
         p = shapely.geometry.polygon.orient(p.simplify(.15), 1)
-        if road_area.contains(p.centroid) or rail_area.intersects(p.centroid):
+        if road_as_mapped.contains(p.centroid) or rail_area.intersects(p.centroid):
             on_road += 1                        # detection sits on the carriageway: a vehicle or a map error
             continue
         builds.append(p)
@@ -211,6 +217,8 @@ dry = ~gi(wet)
 te, tn, th = te[dry], tn[dry], th[dry]
 order = np.lexsort((te, (tn + R) // 100, (te + R) // 100))
 te, tn, th = te[order], tn[order], th[order]
+seen = np.array([t for f in OVER["trees"] for t in f["at"]])                  # trees known from photos
+te, tn, th = np.r_[te, seen[:, 0]], np.r_[tn, -seen[:, 1]], np.r_[th, seen[:, 2]]
 print("trees", len(te), "| median height", np.median(th))
 trees = np.zeros(len(te), dtype=[("x", "<i2"), ("z", "<i2"), ("h", "u1"), ("s", "u1")])
 trees["x"], trees["z"] = np.round(te * 10), np.round(-tn * 10)
@@ -253,7 +261,7 @@ for p, h in zip(builds, hs):
     blob += [len(xy), round(h * 10)] + [int(round(v * 10)) for e, n in xy for v in (e, -n)]
 write("buildings.bin", np.array(blob, "<i2"))
 
-fixes = json.load(open(Path(__file__).parent / "overrides.json"))["villages"]
+fixes = OVER["villages"]
 ring = lambda p: shapely.Polygon(list(zip(p[::2], [-v for v in p[1::2]])))
 known = {n: ring(f["outline"]) for n, f in fixes.items() if "outline" in f}
 vill = [dict(n=n, p=fixes[n]["outline"], ok=True) for n in known]

@@ -1,10 +1,13 @@
 import * as THREE from 'three';
 import type { Building, World } from '../data';
 import { bounds } from '../data';
-import { leafTexture, plasterTexture, rng } from '../textures';
+import { claddingTexture, clayTexture, leafTexture, plasterTexture, rng } from '../textures';
 
 export type Hole = [a0: number, a1: number, y0: number, y1: number];
 type RGB = number;
+type Skin = 'plaster' | 'clay' | 'stone';
+type Bucket = Record<'pos' | 'nor' | 'uv' | 'col' | 'idx', number[]>;
+const PER_METRE: Record<Skin, number> = { plaster: .3, clay: .333, stone: .62 };
 
 /**
  * Builds one house in its own axes, in metres:
@@ -13,7 +16,7 @@ type RGB = number;
 export class House {
   readonly group = new THREE.Group();
   readonly y0: number;
-  private pos: number[] = []; private nor: number[] = []; private uv: number[] = []; private col: number[] = []; private idx: number[] = [];
+  private skins = new Map<Skin, Bucket>();
   private glass: THREE.BufferGeometry[] = [];
 
   constructor(readonly world: World, readonly b: Building, private ox: number, private oz: number, private ux: number, private uz: number, w: number, d: number) {
@@ -25,18 +28,63 @@ export class House {
   at(u: number, v: number): [number, number] { return [this.ox + this.ux * u + this.uz * v, this.oz + this.uz * u - this.ux * v]; }
   private P(u: number, y: number, v: number) { const [x, z] = this.at(u, v); return [x, this.y0 + y, z]; }
 
-  /** Any four-sided face, corners counter-clockwise from outside. */
-  quad(p: number[][], color: RGB) {
-    const c = new THREE.Color(color), q = p.map(([u, y, v]) => this.P(u, y, v)), s = this.pos.length / 3;
+  /** Any flat face, corners counter-clockwise from outside. */
+  quad(p: number[][], color: RGB, skin: Skin = 'plaster') {
+    let B = this.skins.get(skin); if (!B) this.skins.set(skin, B = { pos: [], nor: [], uv: [], col: [], idx: [] });
+    const c = new THREE.Color(color), q = p.map(([u, y, v]) => this.P(u, y, v)), s = B.pos.length / 3, k = PER_METRE[skin];
     const n = new THREE.Vector3().subVectors(new THREE.Vector3(...q[1]), new THREE.Vector3(...q[0])).cross(new THREE.Vector3().subVectors(new THREE.Vector3(...q[2]), new THREE.Vector3(...q[0]))).normalize();
-    p.forEach(([u, y, v], i) => { this.pos.push(...q[i]); this.nor.push(n.x, n.y, n.z); this.col.push(c.r, c.g, c.b); this.uv.push((Math.abs(n.y) > .7 ? u : u + v) * .3, (Math.abs(n.y) > .7 ? v : y) * .3); });
-    this.idx.push(s, s + 1, s + 2, s, s + 2, s + 3);
+    // clay rows follow the slope: across the slope, then up it
+    const across = new THREE.Vector3(0, 1, 0).cross(n).normalize(), up = n.clone().cross(across), dot = (a: THREE.Vector3, t: number[]) => a.x * t[0] + a.y * t[1] + a.z * t[2];
+    p.forEach(([u, y, v], i) => {
+      B.pos.push(...q[i]); B.nor.push(n.x, n.y, n.z); B.col.push(c.r, c.g, c.b);
+      if (skin === 'clay') B.uv.push((dot(across, q[i]) - dot(across, q[0])) * k, (dot(up, q[i]) - dot(up, q[0])) * k);
+      else B.uv.push((Math.abs(n.y) > .7 ? u : u + v) * k, (Math.abs(n.y) > .7 ? v : y) * k);
+    });
+    for (let i = 1; i + 1 < p.length; i++) B.idx.push(s, s + i, s + i + 1);
+  }
+  /** Upright slab of any outline standing on the plan line a-b: gables, arches, gate leaves. Outline = [distance from a, height]; thickness goes away from the viewer who sees a on the left. */
+  panel(a: number[], b: number[], thick: number, outline: number[][], color: RGB, skin: Skin = 'plaster') {
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]), du = (b[0] - a[0]) / L, dv = (b[1] - a[1]) / L, at = (s: number, y: number, t: number) => [a[0] + du * s - dv * t, y, a[1] + dv * s + du * t];
+    if (THREE.ShapeUtils.isClockWise(outline.map(([s, y]) => new THREE.Vector2(s, y)))) outline = outline.slice().reverse();
+    for (const t of THREE.ShapeUtils.triangulateShape(outline.map(([s, y]) => new THREE.Vector2(s, y)), [])) {
+      const q = t.map(i => outline[i]); this.quad(q.map(([s, y]) => at(s, y, 0)), color, skin); this.quad(q.slice().reverse().map(([s, y]) => at(s, y, thick)), color, skin);
+    }
+    outline.forEach(([s, y], i) => { const [r, z] = outline[(i + 1) % outline.length]; this.quad([at(s, y, 0), at(s, y, thick), at(r, z, thick), at(r, z, 0)], color, skin); });
+  }
+  /** Straight wall between two plan points. */
+  run(a: number[], b: number[], thick: number, y0: number, y1: number, color: RGB, skin: Skin = 'plaster') {
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]); this.panel(a, b, thick, [[0, y0], [L, y0], [L, y1], [0, y1]], color, skin);
+  }
+  /** Flat slab of any plan shape. */
+  slab(plan: number[][], y0: number, y1: number, color: RGB) {
+    const v = plan.map(([a, b]) => new THREE.Vector2(a, b)), p = THREE.ShapeUtils.isClockWise(v) ? plan.slice().reverse() : plan;
+    for (const t of THREE.ShapeUtils.triangulateShape(p.map(([a, b]) => new THREE.Vector2(a, b)), [])) { const q = t.map(i => p[i]); this.quad(q.slice().reverse().map(([a, b]) => [a, y1, b]), color); this.quad(q.map(([a, b]) => [a, y0, b]), color); }
+    p.forEach(([a, b], i) => { const [c, d] = p[(i + 1) % p.length]; this.quad([[a, y0, b], [a, y1, b], [c, y1, d], [c, y0, d]], color); });
+  }
+  /** Black iron railing with crossed bars between two plan points. */
+  ironRail(a: number[], b: number[], y: number, h: number, color: RGB = 0x24262a) {
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / .5)), t = .025;
+    for (const q of [.06, h * .72, h - .04]) this.run(a, b, .03, y + q, y + q + .035, color);
+    for (let i = 0; i <= n; i++) { const s = Math.min(L - t, L * i / n); this.panel(a, b, .03, [[s, y], [s + t, y], [s + t, y + h], [s, y + h]], color); }
+    for (let i = 0; i < n; i++) { const s = L * i / n, e = L * (i + 1) / n, y0 = y + .08, y1 = y + h * .72; this.panel(a, b, .02, [[s, y0], [s + t, y0], [e, y1], [e - t, y1]], color); this.panel(a, b, .02, [[e - t, y0], [e, y0], [s + t, y1], [s, y1]], color); }
+  }
+  /** Obstacle along a plan line. */
+  blockRun(a: number[], b: number[], w: number, h: number) {
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nu = -(b[1] - a[1]) / L * w / 2, nv = (b[0] - a[0]) / L * w / 2;
+    const pts = [this.at(a[0] + nu, a[1] + nv), this.at(b[0] + nu, b[1] + nv), this.at(b[0] - nu, b[1] - nv), this.at(a[0] - nu, a[1] - nv)].flat(); this.world.extra.add({ pts, h }, ...bounds(pts));
+  }
+  /** Height of the real ground at a plan point, relative to the plinth. */
+  ground(u: number, v: number) { return this.world.heightAt(...this.at(u, v)) - this.y0; }
+  /** Sagging electric wire between two points [u, y, v]. */
+  wire(a: number[], b: number[], sag: number) {
+    const pts = Array.from({ length: 13 }, (_, i) => { const t = i / 12; return new THREE.Vector3(...this.P(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t) as [number, number, number]); });
+    this.group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x3a3a3a })));
   }
   /** Solid with straight sides whose top may be a different size: box when `t` is left out. */
-  box(u0: number, u1: number, y0: number, y1: number, v0: number, v1: number, color: RGB, t: number[] = [u0, u1, v0, v1]) {
+  box(u0: number, u1: number, y0: number, y1: number, v0: number, v1: number, color: RGB, t: number[] = [u0, u1, v0, v1], skin: Skin = 'plaster') {
     const a = [[u0, y0, v0], [u1, y0, v0], [u1, y0, v1], [u0, y0, v1]], b = [[t[0], y1, t[2]], [t[1], y1, t[2]], [t[1], y1, t[3]], [t[0], y1, t[3]]];
-    for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; this.quad([a[i], a[j], b[j], b[i]], color); }
-    this.quad([b[0], b[1], b[2], b[3]], color); this.quad([a[3], a[2], a[1], a[0]], color);
+    for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; this.quad([a[i], a[j], b[j], b[i]], color, skin); }
+    this.quad([b[0], b[1], b[2], b[3]], color, skin); this.quad([a[3], a[2], a[1], a[0]], color, skin);
   }
   /** Wall with openings. side 'u': runs along the front, occupying depth d0..d1; side 'v': runs front to back. */
   wall(side: 'u' | 'v', a0: number, a1: number, y0: number, y1: number, d0: number, d1: number, color: RGB, holes: Hole[] = []) {
@@ -94,9 +142,8 @@ export class House {
     const L = Math.hypot(u1 - u0, v1 - v0), r = rng(seed), pos: number[] = [], nor: number[] = [], uv: number[] = [], col: number[] = [], idx: number[] = [], n = Math.round(L * 95);
     const ground = (u: number, v: number) => this.world.heightAt(...this.at(u, v)) - this.y0, du = (u1 - u0) / L, dv = (v1 - v0) / L;
     for (let i = 0; i < Math.ceil(L / 2); i++) {      // dark core so gaps between leaves stay closed
-      const a = i * 2, e = Math.min(L, a + 2), u = u0 + du * (a + e) / 2, v = v0 + dv * (a + e) / 2, g = ground(u, v), k = w * .3;
-      this.box(Math.min(u0 + du * a, u0 + du * e) - Math.abs(dv) * k, Math.max(u0 + du * a, u0 + du * e) + Math.abs(dv) * k, g - .3, g + h * .85, Math.min(v0 + dv * a, v0 + dv * e) - Math.abs(du) * k, Math.max(v0 + dv * a, v0 + dv * e) + Math.abs(du) * k, 0x2c2a18);
-      this.block(Math.min(u0 + du * a, u0 + du * e) - Math.abs(dv) * k, Math.max(u0 + du * a, u0 + du * e) + Math.abs(dv) * k, Math.min(v0 + dv * a, v0 + dv * e) - Math.abs(du) * k, Math.max(v0 + dv * a, v0 + dv * e) + Math.abs(du) * k, h);
+      const a = i * 2, e = Math.min(L, a + 2), u = u0 + du * (a + e) / 2, v = v0 + dv * (a + e) / 2, g = ground(u, v), k = w * .3, A = [u0 + du * a - dv * -k, v0 + dv * a + du * -k], E = [u0 + du * e - dv * -k, v0 + dv * e + du * -k];
+      this.run(A, E, k * 2, g - .3, g + h * .85, 0x2c2a18); this.blockRun([u0 + du * a, v0 + dv * a], [u0 + du * e, v0 + dv * e], k * 2, h);
     }
     for (let i = 0; i < n; i++) {
       const a = r() * L, side = r() * 2 - 1, up = r(), top = up > .62, y = top ? h * (.92 + r() * .1) : .1 + r() * h * .85, off = (top ? side : Math.sign(side)) * w * .42;
@@ -111,18 +158,22 @@ export class House {
     const m = new THREE.Mesh(g, shared().leaf); m.receiveShadow = true; this.group.add(m);
   }
   finish(): THREE.Group {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3)); g.setIndex(this.idx);
-    const m = new THREE.Mesh(g, shared().plaster); m.castShadow = m.receiveShadow = true; this.group.add(m);
+    for (const [skin, B] of this.skins) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(B.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(B.nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(B.uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(B.col, 3)); g.setIndex(B.idx);
+      const m = new THREE.Mesh(g, shared()[skin]); m.castShadow = m.receiveShadow = true; this.group.add(m);
+    }
     for (const p of this.glass) this.group.add(new THREE.Mesh(p, shared().glass));
     return this.group;
   }
 }
 
-let mats: { plaster: THREE.Material; glass: THREE.Material; leaf: THREE.Material } | null = null;
+let mats: { clay: THREE.Material; stone: THREE.Material; plaster: THREE.Material; glass: THREE.Material; leaf: THREE.Material } | null = null;
 function shared() {
   return mats ??= {
     plaster: new THREE.MeshLambertMaterial({ map: plasterTexture(), vertexColors: true }),
+    clay: new THREE.MeshLambertMaterial({ map: clayTexture(), vertexColors: true }),
+    stone: new THREE.MeshLambertMaterial({ map: claddingTexture(), vertexColors: true }),
     glass: new THREE.MeshLambertMaterial({ color: 0x9fb4b8, transparent: true, opacity: .32, side: THREE.DoubleSide, depthWrite: false }),
     leaf: new THREE.MeshLambertMaterial({ map: leafTexture(), alphaTest: .45, vertexColors: true, side: THREE.DoubleSide }),
   };

@@ -135,6 +135,28 @@ export function facadeTexture(): THREE.Texture {
   return t;
 }
 
+/** Rows of clay roof tiles, 3 m across. */
+export function clayTexture(): THREE.Texture {
+  const S = 512, [c, x] = canvas(S, S), r = rng(21), w = S / 14, h = S / 10;
+  for (let row = 0; row < 10; row++) for (let i = 0; i < 14; i++) {
+    const v = 175 + r() * 75, d = r() < .16 ? .62 : 1, g = x.createLinearGradient(i * w, 0, (i + 1) * w, 0);
+    g.addColorStop(0, `rgb(${v * .5 * d},${v * .5 * d},${v * .5 * d})`); g.addColorStop(.45, `rgb(${v * d},${v * d},${v * d})`); g.addColorStop(1, `rgb(${v * .62 * d},${v * .62 * d},${v * .62 * d})`);
+    x.fillStyle = g; x.fillRect(i * w, row * h, w + 1, h + 1); x.fillStyle = 'rgba(0,0,0,.42)'; x.fillRect(i * w, (row + 1) * h - 6, w + 1, 6);
+  }
+  return tex(c);
+}
+
+/** Brown, cream and tan stone cladding in uneven blocks, 1.6 m across. */
+export function claddingTexture(): THREE.Texture {
+  const S = 256, [c, x] = canvas(S, S), r = rng(31), pal = ['#e6d3ac', '#c79a63', '#8a5836', '#d9bd8c', '#a9743f', '#efe3c6', '#6f4630'];
+  for (let i = 0; i < 16; i++) for (let j = 0; j < 16; j++) {
+    x.fillStyle = pal[Math.floor(r() * pal.length)]; x.fillRect(i * 16, j * 16, 16, 16);
+    if (r() < .35) x.fillRect(i * 16, j * 16, 32, 16);
+  }
+  x.fillStyle = 'rgba(60,40,25,.28)'; for (let i = 0; i < 16; i += 2) { x.fillRect(i * 16, 0, 1.5, S); x.fillRect(0, i * 16, S, 1.5); }
+  return tex(c);
+}
+
 export function roofTexture(): THREE.Texture {   // left half clay tiles, right half corrugated sheet
   const [c, x] = canvas(256, 128), r = rng(2);
   for (let row = 0; row < 8; row++) for (let i = 0; i < 8; i++) {
