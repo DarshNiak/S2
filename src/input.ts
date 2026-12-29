@@ -1,6 +1,9 @@
 /** Thumbstick on the left half of the screen, look on the right, plus keyboard, mouse and gamepad. */
 export class Input {
   yaw = 0; pitch = .16; zoom = 4.4; lastLook = -99; enabled = true; runToggle = false;
+  /** A quick touch or click that was not a drag. */
+  onTap: (x: number, y: number) => void = () => {};
+  private downs = new Map<number, [number, number, number]>();
   private keys = new Set<string>(); private stick: { id: number; x: number; y: number; dx: number; dy: number } | null = null;
   private look: { id: number; x: number; y: number } | null = null; private jumpQ = false; private padRun = false;
   private base = document.querySelector<HTMLElement>('#stick')!; private knob = document.querySelector<HTMLElement>('#knob')!;
@@ -10,7 +13,7 @@ export class Input {
     const R = () => this.base.offsetWidth / 2;
     surface.addEventListener('pointerdown', e => {
       if (!this.enabled) return;
-      surface.setPointerCapture(e.pointerId);
+      surface.setPointerCapture(e.pointerId); this.downs.set(e.pointerId, [e.clientX, e.clientY, e.timeStamp]);
       if (e.pointerType !== 'mouse' && e.clientX < innerWidth * .5 && !this.stick) {
         const r = R(), x = Math.max(r + 8, e.clientX), y = Math.min(innerHeight - r - 8, Math.max(r + 8, e.clientY));
         this.stick = { id: e.pointerId, x, y, dx: 0, dy: 0 };
@@ -22,7 +25,10 @@ export class Input {
       if (this.stick?.id === e.pointerId) this.drag(e.clientX, e.clientY);
       else if (this.look?.id === e.pointerId) { this.turn((e.clientX - this.look.x) * .0052, (e.clientY - this.look.y) * .0042); this.look.x = e.clientX; this.look.y = e.clientY; }
     });
-    const up = (e: PointerEvent) => { if (this.stick?.id === e.pointerId) this.release(); if (this.look?.id === e.pointerId) this.look = null; };
+    const up = (e: PointerEvent) => {
+      const d = this.downs.get(e.pointerId); this.downs.delete(e.pointerId);
+      if (d && e.type === 'pointerup' && e.timeStamp - d[2] < 350 && Math.hypot(e.clientX - d[0], e.clientY - d[1]) < 9) this.onTap(e.clientX, e.clientY);
+      if (this.stick?.id === e.pointerId) this.release(); if (this.look?.id === e.pointerId) this.look = null; };
     surface.addEventListener('pointerup', up); surface.addEventListener('pointercancel', up);
     surface.addEventListener('wheel', e => { e.preventDefault(); this.zoom = Math.max(2.2, Math.min(14, this.zoom * (1 + Math.sign(e.deltaY) * .1))); }, { passive: false });
     surface.addEventListener('contextmenu', e => e.preventDefault());

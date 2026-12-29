@@ -5,7 +5,7 @@ import { Character } from './player/character';
 import { Walker } from './player/controller';
 import { VillageMap } from './ui/map';
 import { buildBuildings, buildSigns } from './world/buildings';
-import { loadWorld } from './world/data';
+import { codeOf, loadWorld, toLatLon, type Building } from './world/data';
 import { buildRoads } from './world/roads';
 import { buildSky, HAZE, SUN } from './world/sky';
 import { Terrain } from './world/terrain';
@@ -43,7 +43,29 @@ async function start() {
   const input = new Input($('#view')), spawn = world.nearestRoad(200, -60), walker = new Walker(world, spawn.x, spawn.z); walker.place(spawn.x, spawn.z); walker.heading = spawn.ang;
   try { const s = JSON.parse(store.get('pos') ?? 'null'); if (Array.isArray(s) && s.every(Number.isFinite)) { walker.place(s[0], s[1]); walker.heading = s[2]; } } catch { /* start at the school */ }
   input.yaw = walker.heading + Math.PI;
-  const map = new VillageMap(world, ground.image as HTMLImageElement, (x, z) => { walker.place(x, z); snap = true; }, open => { input.enabled = !open; input.reset(); });
+  const map = new VillageMap(world, ground.image as HTMLImageElement, (x, z) => { walker.place(x, z); snap = true; }, b => choose(b), open => { input.enabled = !open; input.reset(); });
+
+  // tap a house: outline it and show the code that goes with its photos
+  const card = $('#card'), copy = $('#copy'), edges = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xffd21f, depthTest: false, transparent: true })), ray = new THREE.Raycaster();
+  edges.renderOrder = 50; edges.frustumCulled = false; edges.visible = false; scene.add(edges);
+  const choose = (b: Building | null) => {
+    edges.visible = !!b; card.hidden = !b; if (!b) return;
+    const n = b.pts.length / 2, v: number[] = []; let x = 0, z = 0, base = -Infinity, front = 0;
+    for (let i = 0; i < n; i++) { x += b.pts[i * 2] / n; z += b.pts[i * 2 + 1] / n; base = Math.max(base, world.heightAt(b.pts[i * 2], b.pts[i * 2 + 1])); }
+    const lens = Array.from({ length: n }, (_, i) => { const j = (i + 1) % n, [ax, az, bx, bz] = [b.pts[i * 2], b.pts[i * 2 + 1], b.pts[j * 2], b.pts[j * 2 + 1]]; v.push(ax, base + .4, az, bx, base + .4, bz, ax, base + b.h + .4, az, bx, base + b.h + .4, bz, ax, base + .4, az, ax, base + b.h + .4, az); return Math.hypot(bx - ax, bz - az); });
+    lens.forEach((l, i) => { if (l > lens[front]) front = i; });
+    edges.geometry.dispose(); edges.geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+    const [lat, lon] = toLatLon(world.meta, x, z);
+    $('#code').textContent = codeOf(b); $('#size').textContent = `${lens[front].toFixed(1)} × ${lens[(front + 1) % n].toFixed(1)} m, about ${b.h.toFixed(1)} m high`;
+    $<HTMLAnchorElement>('#gmaps').href = `https://www.google.com/maps/search/?api=1&query=${lat.toFixed(6)},${lon.toFixed(6)}`; copy.textContent = 'Copy code';
+  };
+  input.onTap = (px, py) => {
+    ray.setFromCamera(new THREE.Vector2((px / innerWidth) * 2 - 1, 1 - (py / innerHeight) * 2), camera); ray.far = 160;
+    const hit = ray.intersectObjects(houses.group.children.filter(o => o.visible), true)[0], land = hit && ray.intersectObjects(terrain.group.children.filter(o => o.visible), false)[0];
+    choose(hit && !(land && land.distance < hit.distance - .5) ? world.buildingAt(hit.point.x, hit.point.z, 2) : null);
+  };
+  $('#closecard').addEventListener('click', () => choose(null));
+  copy.addEventListener('click', async () => { try { await navigator.clipboard.writeText($('#code').textContent!); copy.textContent = 'Copied'; } catch { copy.textContent = 'Write it down'; } });
 
   let q = store.get('quality') ?? 'auto', cur = '', snap = true;
   const setQuality = (name: string) => {

@@ -60,6 +60,8 @@ Not usable: Google Maps, Google Earth and Street View imagery or 3D models. Thei
 3. **Your faliyas:** names and rough extents.
 4. **A drone survey**, if ever possible. It would be the single biggest jump in accuracy.
 
+**How a photo is matched to a house:** tap the house in the game (or on its map) and send the code it shows, such as `B-1042`, with the photo. Standing outside the real house: map → My location → Go here, then tap the house. Codes never change; a test guards this, so any future data update must keep the numbering.
+
 Do not photograph people or private interiors for the game without their agreement.
 
 ## 5. Phase 1 requirements: explore the village
@@ -77,6 +79,7 @@ Do not photograph people or private interiors for the game without their agreeme
 | 9 | Remembers where you stopped | Done |
 | 10 | Low / Medium / High graphics; Auto lowers quality if the device struggles | Done |
 | 11 | Data credits in the menu (required by the licences) | Done |
+| 12 | Tap a house for its code, size and Google Maps link; My location on the map | Done |
 
 **Performance target:** 30 fps or better on a mid-range phone at Medium. About 200–600 thousand triangles per frame at Medium in the views measured. **Not yet measured on a real phone.**
 

@@ -7,7 +7,7 @@ const fail = m => { console.error('FAIL', m); process.exitCode = 1; };
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   try {
     for (let i = 0; i < 40; i++) { try { await fetch('http://localhost:4199/'); break; } catch { await new Promise(r => setTimeout(r, 200)); } }
-    const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+    const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, geolocation: { latitude: 20.7893, longitude: 72.9528, accuracy: 6 }, permissions: ['geolocation'] });
     const page = await ctx.newPage(), errors = [];
     page.on('console', m => { if (m.type() === 'error' || /THREE|shader/i.test(m.text())) errors.push(m.text().slice(0, 600)); }); page.on('pageerror', e => errors.push(String(e)));
     await page.goto('http://localhost:4199/'); await page.waitForSelector('#loading.gone', { state: 'attached', timeout: 60000 });
@@ -22,8 +22,14 @@ const fail = m => { console.error('FAIL', m); process.exitCode = 1; };
     const c = await pos(); if (c.v < 5) fail('Run did not speed the player up: ' + c.v);
     await page.screenshot({ path: `${out}/run.png` }); await touch('touchEnd', []);
     await page.waitForTimeout(2500); const d = await pos(); if (d.v > .5) fail('the player kept moving after letting go');
+    // tap a real house and read its code, then find the same house from a GPS position on the map
+    await page.evaluate(() => __game.jumpTo(255, 430, .2)); await page.waitForTimeout(1500);
+    await page.touchscreen.tap(600, 120); await page.waitForTimeout(400);
+    const code = await page.textContent('#code'); if (!/^B-\d+$/.test(code)) fail('tapping a house gave no code'); await page.screenshot({ path: `${out}/code.png` });
+    await page.click('#mini'); await page.click('#locate'); await page.waitForTimeout(800); const hint = await page.textContent('#maphint'); if (!hint.includes('GPS')) fail('My location: ' + hint);
+    await page.screenshot({ path: `${out}/gps.png` }); await page.click('#closemap');
     await page.click('#mini'); await page.waitForTimeout(600); await page.touchscreen.tap(420, 150); await page.screenshot({ path: `${out}/map.png` });
     await page.click('#go'); await page.waitForTimeout(1500); const e = await pos(); if (Math.hypot(e.x - d.x, e.z - d.z) < 30) fail('map travel did not move the player');
-    console.log(JSON.stringify({ start: a, jog: b, run: c, travelled: e })); if (errors.length) fail('console: ' + errors.slice(0, 5).join('\n'));
+    console.log(JSON.stringify({ code, hint, start: a, jog: b, run: c, travelled: e })); if (errors.length) fail('console: ' + errors.slice(0, 5).join('\n'));
   } finally { await browser.close(); try { process.kill(-srv.pid); } catch { /* already gone */ } }
 })().catch(e => { console.error(e); process.exitCode = 1; });

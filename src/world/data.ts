@@ -138,6 +138,16 @@ export class World {
     return [Math.max(-lim, Math.min(lim, x)), Math.max(-lim, Math.min(lim, z))];
   }
 
+  /** The building at a point, or the closest one whose wall is within `reach` metres. */
+  buildingAt(x: number, z: number, reach = 0): Building | null {
+    let best: Building | null = null, d = reach;
+    for (const b of this.solids.near(x, z, reach)) {
+      if (inPoly(b.pts, x, z)) return b;
+      for (let i = 0, p = b.pts, j = p.length - 2; i < p.length; j = i, i += 2) { const c = closest(p[j], p[j + 1], p[i], p[i + 1], x, z)[2]; if (c < d) { d = c; best = b; } }
+    }
+    return best;
+  }
+
   /** False where a walker's centre would be inside a house (houses can stand closer together than a person is wide). */
   free(x: number, z: number): boolean { return !this.solids.at(x, z).some(b => inPoly(b.pts, x, z)); }
 
@@ -176,6 +186,15 @@ export function fromLatLon(meta: Pick<Meta, 'lat' | 'lon'>, lat: number, lon: nu
   const north = (a * (1 - e2)) / s ** 1.5, east = (a / Math.sqrt(s)) * Math.cos(p);
   return [((lon - meta.lon) * Math.PI / 180) * east, -((lat - meta.lat) * Math.PI / 180) * north];
 }
+
+/** Game metres back to WGS84 [lat, lon]. */
+export function toLatLon(meta: Pick<Meta, 'lat' | 'lon'>, x: number, z: number): [number, number] {
+  const [ex, nz] = fromLatLon(meta, meta.lat + 1e-3, meta.lon + 1e-3);
+  return [meta.lat - (z / -nz) * 1e-3, meta.lon + (x / ex) * 1e-3];
+}
+
+/** The code people quote to say which house a photo shows. */
+export const codeOf = (b: Building) => `B-${b.id + 1}`;
 
 export function decode(meta: Meta, f: Record<'height' | 'water' | 'grass' | 'trees' | 'buildings', ArrayBuffer>): World {
   const n = meta.n, d = new Int16Array(f.height), h = new Float32Array(n * n);

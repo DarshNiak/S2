@@ -1,4 +1,4 @@
-import type { World } from '../world/data';
+import { codeOf, fromLatLon, type Building, type World } from '../world/data';
 
 /** Map drawn from the same data as the 3D world, used by the corner map and the full map. */
 export class VillageMap {
@@ -6,9 +6,9 @@ export class VillageMap {
   private full = document.querySelector<HTMLCanvasElement>('#fullmap')!; private dlg = document.querySelector<HTMLDialogElement>('#map')!;
   private go = document.querySelector<HTMLButtonElement>('#go')!; private hint = document.querySelector<HTMLElement>('#maphint')!;
   private target: [number, number] | null = null; private me = { x: 0, z: 0, a: 0 }; private view = { x: 0, z: 0, s: 1 }; private ptr = new Map<number, [number, number]>(); private moved = 0;
-  private readonly S = 2048;
+  private note = ''; private readonly S = 2048;
 
-  constructor(private world: World, ground: CanvasImageSource, private travel: (x: number, z: number) => void, onOpen: (open: boolean) => void) {
+  constructor(private world: World, ground: CanvasImageSource, private travel: (x: number, z: number) => void, private pick: (b: Building | null) => void, onOpen: (open: boolean) => void) {
     const { S } = this, g = (this.sheet.width = this.sheet.height = S, this.sheet.getContext('2d')!), H = world.meta.half, k = S / (2 * H), P = (v: number) => (v + H) * k;
     g.drawImage(ground, 0, 0, S, S); g.fillStyle = 'rgba(255,255,240,.12)'; g.fillRect(0, 0, S, S);
     const { n, grid } = world.meta; g.fillStyle = '#4d8fae';
@@ -25,9 +25,10 @@ export class VillageMap {
     for (const v of world.meta.villages) if (v.n === 'Sarikhurad') { g.beginPath(); for (let i = 0; i < v.p.length; i += 2) g.lineTo(P(v.p[i]), P(v.p[i + 1])); g.closePath(); g.stroke(); }
     g.setLineDash([]);
 
-    this.mini.addEventListener('click', () => { this.target = null; this.dlg.showModal(); const { clientWidth: a, clientHeight: b } = this.full; this.view = { x: this.me.x, z: this.me.z, s: Math.min(2.6, Math.max(a, b) / Math.min(a, b)) }; onOpen(true); this.draw(); });
+    this.mini.addEventListener('click', () => { this.target = null; this.note = ''; this.dlg.showModal(); const { clientWidth: a, clientHeight: b } = this.full; this.view = { x: this.me.x, z: this.me.z, s: Math.min(2.6, Math.max(a, b) / Math.min(a, b)) }; onOpen(true); this.draw(); });
     document.querySelector('#closemap')!.addEventListener('click', () => this.dlg.close()); this.dlg.addEventListener('close', () => onOpen(false));
     this.go.addEventListener('click', () => { if (this.target) this.travel(...this.target); this.dlg.close(); });
+    document.querySelector('#locate')!.addEventListener('click', () => this.locate());
     const f = this.full, pos = (e: PointerEvent): [number, number] => { const r = f.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
     f.addEventListener('pointerdown', e => { f.setPointerCapture(e.pointerId); this.ptr.set(e.pointerId, pos(e)); if (this.ptr.size === 1) this.moved = 0; });
     f.addEventListener('pointermove', e => {
@@ -36,10 +37,22 @@ export class VillageMap {
       else { const m = this.mpp(); this.view.x -= (p[0] - o[0]) * m; this.view.z -= (p[1] - o[1]) * m; this.moved += Math.hypot(p[0] - o[0], p[1] - o[1]); }
       this.ptr.set(e.pointerId, p); this.draw();
     });
-    const up = (e: PointerEvent) => { if (this.ptr.delete(e.pointerId) && !this.ptr.size && this.moved < 8 && e.type === 'pointerup') { const p = pos(e), m = this.mpp(); this.target = [this.view.x + (p[0] - f.clientWidth / 2) * m, this.view.z + (p[1] - f.clientHeight / 2) * m]; this.draw(); } };
+    const up = (e: PointerEvent) => { if (this.ptr.delete(e.pointerId) && !this.ptr.size && this.moved < 8 && e.type === 'pointerup') { const p = pos(e), m = this.mpp(); this.target = [this.view.x + (p[0] - f.clientWidth / 2) * m, this.view.z + (p[1] - f.clientHeight / 2) * m]; this.note = ''; const b = this.world.buildingAt(...this.target, 6 * m); this.pick(b); if (b) this.note = `${codeOf(b)} · `; this.draw(); } };
     f.addEventListener('pointerup', up); f.addEventListener('pointercancel', up);
     f.addEventListener('wheel', e => { e.preventDefault(); this.zoom(e.deltaY < 0 ? 1.2 : 1 / 1.2); this.draw(); }, { passive: false });
     addEventListener('resize', () => { if (this.dlg.open) this.draw(); });
+  }
+  /** Marks where the phone really is. The position is never stored or sent anywhere. */
+  private locate() {
+    const say = (t: string) => { this.hint.textContent = t; };
+    if (!navigator.geolocation) return say('This browser cannot share a location');
+    say('Finding you…');
+    navigator.geolocation.getCurrentPosition(p => {
+      if (!this.dlg.open) return;
+      const [x, z] = fromLatLon(this.world.meta, p.coords.latitude, p.coords.longitude), H = this.world.meta.half - 15;
+      if (Math.abs(x) > H || Math.abs(z) > H) return say(`You are ${(Math.hypot(x, z) / 1000).toFixed(1)} km from Sarikhurad, outside this map`);
+      this.target = [x, z]; this.view = { x, z, s: 9 }; this.note = `GPS ±${Math.round(p.coords.accuracy)} m · `; this.draw();
+    }, e => say(e.code === 1 ? 'Allow location for this page, then try again' : 'Could not find your location'), { enableHighAccuracy: true, timeout: 15000 });
   }
   private mpp() { return (2 * this.world.meta.half) / (Math.min(this.full.clientWidth, this.full.clientHeight) * this.view.s); }
   private zoom(k: number) { this.view.s = Math.max(1, Math.min(9, this.view.s * k)); }
@@ -62,7 +75,7 @@ export class VillageMap {
     if (this.target) { const [x, z] = [X(this.target[0]), Z(this.target[1])]; g.strokeStyle = '#fff'; g.lineWidth = 6; g.beginPath(); g.arc(x, z, 9, 0, 7); g.stroke(); g.strokeStyle = '#d6336c'; g.lineWidth = 3; g.stroke(); }
     const steps = [500, 200, 100, 50, 20], s = steps.find(q => q / m < W * .35) ?? 20;
     g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(14, h - 14); g.lineTo(14 + s / m, h - 14); g.stroke(); g.textAlign = 'left'; label(`${s} m`, 14, h - 22, '600 13px system-ui', '#fff');
-    this.go.disabled = !this.target; this.hint.textContent = this.target ? `${Math.round(Math.hypot(this.target[0] - this.me.x, this.target[1] - this.me.z))} m from you` : 'Tap a spot to travel there';
+    this.go.disabled = !this.target; this.hint.textContent = this.target ? `${this.note}${Math.round(Math.hypot(this.target[0] - this.me.x, this.target[1] - this.me.z))} m from you` : 'Tap a house for its code, or any spot to travel there';
   }
   private arrow(g: CanvasRenderingContext2D, x: number, y: number, a: number, r: number) {
     g.save(); g.translate(x, y); g.rotate(Math.PI - a); g.beginPath(); g.moveTo(0, -r); g.lineTo(r * .7, r * .8); g.lineTo(0, r * .4); g.lineTo(-r * .7, r * .8); g.closePath(); g.fillStyle = '#2f7bff'; g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.stroke(); g.fill(); g.restore();

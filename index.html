@@ -19,11 +19,15 @@
   <div id="stick" class="hud"><div id="knob"></div></div>
   <button id="jump" class="hud round">Jump</button>
   <button id="run" class="hud round" aria-pressed="false">Run</button>
-  <div id="keys" class="hud">WASD move · Shift run · Space jump · drag to look · scroll to zoom · M map</div>
+  <div id="card" class="hud" role="status" hidden>
+    <button id="closecard" aria-label="Close">✕</button><strong id="code"></strong><span id="size"></span>
+    <div><button id="copy">Copy code</button><a id="gmaps" target="_blank" rel="noopener">Google Maps</a></div>
+  </div>
+  <div id="keys" class="hud">click a house for its code · WASD move · Shift run · Space jump · drag to look · scroll to zoom · M map</div>
 
   <dialog id="map" aria-label="Village map">
     <canvas id="fullmap"></canvas>
-    <div class="row"><span id="maphint"></span><button id="go" class="btn main">Go here</button><button id="closemap" class="btn">Close</button></div>
+    <div class="row"><span id="maphint"></span><button id="locate" class="btn">My location</button><button id="go" class="btn main">Go here</button><button id="closemap" class="btn">Close</button></div>
   </dialog>
 
   <dialog id="menu" aria-label="Menu">
@@ -31,6 +35,8 @@
     <p>Gandevi taluka, Navsari district, Gujarat. One metre here is one metre there.</p>
     <label>Graphics <select id="quality"><option value="auto">Auto</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
     <div class="row" style="padding:0"><button id="home" class="btn">Back to start</button><button id="closemenu" class="btn main">Continue</button></div>
+    <h2>Sending a photo of a house</h2>
+    <p>Tap the house in the game, copy its code (like B-1042) and send the code with your photo. Standing outside it for real? Open the map, press My location, then Go here.</p>
     <h2>Map data</h2>
     <ul>
       <li>Roads, railway, places: © OpenStreetMap contributors and Overture Maps Foundation (ODbL)</li>

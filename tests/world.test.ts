@@ -2,12 +2,13 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { SPEED, Walker } from '../src/player/controller';
-import { decode, fromLatLon, inPoly, type Meta } from '../src/world/data';
+import { codeOf, decode, fromLatLon, inPoly, toLatLon, type Meta } from '../src/world/data';
 
 const raw = (n: string) => { const b = gunzipSync(readFileSync(`public/world/${n}.bin`)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer; };
 const meta = JSON.parse(readFileSync('public/world/world.json', 'utf8')) as Meta;
 const fresh = () => decode(meta, { height: raw('height'), water: raw('water'), grass: raw('grass'), trees: raw('trees'), buildings: raw('buildings') });
 const world = fresh();
+const FROZEN = [[-1425.4,1454.1],[-799.6,1038.4],[1480.9,1483.2]];
 const still = { x: 0, z: 0, run: false, jump: false };
 
 describe('the baked village', () => {
@@ -25,6 +26,15 @@ describe('the baked village', () => {
   it('puts the high school pin at its real position', () => {
     const p = meta.places.find(q => q.n.includes('Naik'))!, [x, z] = fromLatLon(meta, 20.79375, 72.95114);
     expect(Math.hypot(p.x - x, p.z - z)).toBeLessThan(2);
+  });
+  it('gives every house a unique code that leads back to it, and a correct real-world position', () => {
+    expect(new Set(world.buildings.map(codeOf)).size).toBe(world.buildings.length);
+    const [lat, lon] = toLatLon(meta, 1200, -900), [x, z] = fromLatLon(meta, lat, lon);
+    expect(Math.hypot(x - 1200, z + 900)).toBeLessThan(.5);
+    const b = world.buildings[1041], cx = (b.pts[0] + b.pts[4]) / 2, cz = (b.pts[1] + b.pts[5]) / 2; expect(codeOf(world.buildingAt(cx, cz)!)).toBe('B-1042');
+  });
+  it('never renumbers houses, because people have sent photos with these codes', () => {
+    expect([1, 1042, 3233].map(n => world.buildings[n - 1].pts.slice(0, 2))).toEqual(FROZEN);
   });
   it('keeps every road out of the water', () => {
     for (const w of meta.ways) for (let i = 0; i < w.p.length; i += 2) if (w.y?.[i / 2] == null) expect(world.heightAt(w.p[i], w.p[i + 1])).toBeGreaterThan(world.waterAt(w.p[i], w.p[i + 1]));
