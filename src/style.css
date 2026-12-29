@@ -40,3 +40,5 @@ dialog::backdrop { background: #10160caa; }
 #closecard { position: absolute; top: 2px; right: 2px; width: 40px; height: 40px; border: 0; background: none; }
 @media (max-width: 560px) { #map .row { flex-wrap: wrap; } #map .row > :first-child { flex: 1 0 100%; } #map .btn { flex: 1; padding: 8px 6px; } }
 @media (max-height: 480px) { #card { top: calc(48px + env(safe-area-inset-top)); left: calc(140px + env(safe-area-inset-left)); } }
+#menubtn.new::after { content: ''; position: absolute; top: 2px; right: 2px; width: 13px; height: 13px; border-radius: 50%; background: #e5382b; border: 2px solid #fff; }
+#updatenote { font-size: 14px; }

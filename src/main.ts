@@ -4,6 +4,7 @@ import { Input } from './input';
 import { Character } from './player/character';
 import { Walker } from './player/controller';
 import { VillageMap } from './ui/map';
+import { setUpdates } from './ui/update';
 import { buildBuildings, buildSigns } from './world/buildings';
 import { codeOf, loadWorld, toLatLon, type Building } from './world/data';
 import { buildRoads, loadRoadMaps, roadDetail, roadLift, Roadside } from './world/roads';
@@ -85,6 +86,7 @@ async function start() {
   addEventListener('keydown', e => { if (e.code === 'KeyM' && !e.repeat && !dlg.open) map.toggle(); });
   const save = () => store.set('pos', JSON.stringify([+walker.x.toFixed(2), +walker.z.toFixed(2), +walker.heading.toFixed(3)]));
   document.addEventListener('visibilitychange', save); addEventListener('pagehide', save); setInterval(save, 5000);
+  setUpdates($('#refresh'), $('#menubtn'), $('#updatenote'), save);
 
   const look = new THREE.Vector3(), where = $('#where'); let dist = 4.4, last = performance.now(), slow = 0, frames = 0, since = last, tick = 0, named = 0, smoothY = walker.y, under = world.nearestRoad(walker.x, walker.z);
   const frame = (now: number) => {
