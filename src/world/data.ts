@@ -4,7 +4,7 @@ export interface Way { k: string; w: number; n?: string; p: number[]; y?: (numbe
 export interface Place { n: string; x: number; z: number }
 export interface Meta {
   half: number; grid: number; n: number; lat: number; lon: number; treeCount: number; buildingCount: number;
-  ways: Way[]; villages: { n: string; p: number[] }[]; places: Place[];
+  ways: Way[]; villages: { n: string; p: number[]; at?: number[]; ok?: boolean }[]; places: Place[];
 }
 export interface Building { pts: number[]; h: number; id: number }
 

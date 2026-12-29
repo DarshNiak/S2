@@ -21,9 +21,8 @@ export class VillageMap {
     }
     g.fillStyle = '#d9643f'; g.strokeStyle = 'rgba(70,20,10,.65)'; g.lineWidth = .7;
     for (const b of world.buildings) { g.beginPath(); for (let i = 0; i < b.pts.length; i += 2) g.lineTo(P(b.pts[i]), P(b.pts[i + 1])); g.closePath(); g.fill(); g.stroke(); }
-    g.setLineDash([12, 8]); g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.75)';
-    for (const v of world.meta.villages) if (v.n === 'Sarikhurad') { g.beginPath(); for (let i = 0; i < v.p.length; i += 2) g.lineTo(P(v.p[i]), P(v.p[i + 1])); g.closePath(); g.stroke(); }
-    g.setLineDash([]);
+    g.lineWidth = 5; g.strokeStyle = 'rgba(255,255,255,.9)';
+    for (const v of world.meta.villages) if (v.ok) { g.beginPath(); for (let i = 0; i < v.p.length; i += 2) g.lineTo(P(v.p[i]), P(v.p[i + 1])); g.closePath(); g.stroke(); }
 
     this.mini.addEventListener('click', () => { this.target = null; this.note = ''; this.dlg.showModal(); const { clientWidth: a, clientHeight: b } = this.full; this.view = { x: this.me.x, z: this.me.z, s: Math.min(2.6, Math.max(a, b) / Math.min(a, b)) }; onOpen(true); this.draw(); });
     document.querySelector('#closemap')!.addEventListener('click', () => this.dlg.close()); this.dlg.addEventListener('close', () => onOpen(false));
@@ -68,7 +67,8 @@ export class VillageMap {
     const used: number[][] = [], label = (t: string, x: number, y: number, font: string, col: string) => { g.font = font; const w = g.measureText(t).width / 2 + 4, box = [x - w, y - 18, x + w, y + 4]; if (used.some(u => u[0] < box[2] && u[2] > box[0] && u[1] < box[3] && u[3] > box[1])) return; used.push(box); g.lineWidth = 4; g.strokeStyle = 'rgba(20,25,15,.85)'; g.strokeText(t, x, y); g.fillStyle = col; g.fillText(t, x, y); };
     for (const vil of this.world.meta.villages) {
       let x = 0, z = 0, c = 0; for (let i = 0; i < vil.p.length; i += 2) if (Math.abs(vil.p[i]) < H && Math.abs(vil.p[i + 1]) < H) { x += vil.p[i]; z += vil.p[i + 1]; c++; }
-      if (c > 1) label(vil.n, X(x / c), Z(z / c), `700 ${vil.n === 'Sarikhurad' ? 20 : 15}px system-ui`, '#fff');
+      if (vil.at) [x, z, c] = [vil.at[0], vil.at[1], 1];
+      if (vil.at || c > 1) label(vil.n, X(x / c), Z(z / c), `700 ${vil.n === 'Sarikhurad' ? 20 : 15}px system-ui`, '#fff');
     }
     for (const p of this.world.meta.places) { g.fillStyle = '#fff'; g.beginPath(); g.arc(X(p.x), Z(p.z), 4, 0, 7); g.fill(); if (v.s > 1.6 || W > 700) label(p.n, X(p.x), Z(p.z) - 9, '600 12px system-ui', '#ffe9a8'); }
     this.arrow(g, X(this.me.x), Z(this.me.z), this.me.a, 11);

@@ -253,15 +253,20 @@ for p, h in zip(builds, hs):
     blob += [len(xy), round(h * 10)] + [int(round(v * 10)) for e, n in xy for v in (e, -n)]
 write("buildings.bin", np.array(blob, "<i2"))
 
-vill = []
+fixes = json.load(open(Path(__file__).parent / "overrides.json"))["villages"]
+ring = lambda p: shapely.Polygon(list(zip(p[::2], [-v for v in p[1::2]])))
+known = {n: ring(f["outline"]) for n, f in fixes.items() if "outline" in f}
+vill = [dict(n=n, p=fixes[n]["outline"], ok=True) for n in known]
 for f in json.load(open(CACHE / "villages.json")):
-    g = to_local(shape(f["geometry"]))
-    n = f["properties"]["NAME"]
+    n = {"Sarikhurd": "Sarikhurad"}.get(f["properties"]["NAME"], f["properties"]["NAME"])
+    if n in known:
+        continue
+    g = to_local(shape(f["geometry"])).difference(unary_union(list(known.values())))
     for p in getattr(g, "geoms", [g]):
         p = p.simplify(3).intersection(shapely.box(-R - 200, -R - 200, R + 200, R + 200))
         for q in getattr(p, "geoms", [p]):
             if q.area > 1000:
-                vill.append(dict(n="Sarikhurad" if n == "Sarikhurd" else n, p=[round(v, 1) for e, m in q.exterior.coords for v in (e, -m)]))
+                vill.append(dict(n=n, **({"at": fixes[n]["label"]} if "label" in fixes.get(n, {}) else {}), p=[round(v, 1) for e, m in q.exterior.coords for v in (e, -m)]))
 places = []
 for r in rows("place"):
     g = to_local(shapely.from_wkb(r["geometry"]))

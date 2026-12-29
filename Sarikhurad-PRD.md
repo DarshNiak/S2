@@ -23,10 +23,12 @@ Rules, in order. When two conflict, the higher one wins.
 | Census 2011 village code | 523015 | Census 2011 |
 | People / households | 2,140 / 482 | Census 2011 |
 | PIN code | 396310 | villageinfo.in |
-| Area | 164.61 ha listed; the open boundary shape measures about 123 ha | villageinfo.in; DataMeet |
-| World centre (0, 0) | 20.7932° N, 72.9503° E | centre of the DataMeet boundary |
+| Area | 164.61 ha listed for the whole village; the outline you drew is 56 ha with 328 mapped buildings | villageinfo.in; you |
+| World centre (0, 0) | 20.7932° N, 72.9503° E | fixed; house positions depend on it |
 
-**The boundary is rough.** The open shape cuts through hamlets and is smaller than the listed area. The game therefore builds a **3 × 3 km square** around the village, which includes parts of Saribujrang, Bhatha, Chhapar, Devdha and Amalsad. Village names on screen follow that rough shape and may be wrong near the edges.
+**The Sarikhurad outline is yours.** The open DataMeet shape was wrong (too far south, and it left out the northern houses), so it was replaced by the line you drew on the game map. Saribujrang lies above it, to the north. The other villages still use the rough open shapes, and the land south of your outline that used to be marked Sarikhurad now has no village name until you confirm one.
+
+The world is a **3 × 3 km square**, so the surrounding villages can be explored too.
 
 ## 3. What 1:1 means
 
@@ -90,7 +92,7 @@ Do not photograph people or private interiors for the game without their agreeme
 - **Stack:** Vite, TypeScript, three.js, same as Rooftop Acres. No server.
 - **Layout:** `src/world/` (data and scenery), `src/player/` (movement and body), `src/input.ts`, `src/ui/`, `tools/` (map pipeline), `tests/`.
 - **Rule:** `src/world/data.ts` and `src/player/controller.ts` contain no drawing code, so tests and a future multiplayer server can use them.
-- **Corrections** (Phase 2) go in a hand-edited `tools/overrides.json` applied after the satellite data, so rebuilding never erases them.
+- **Corrections** live in `tools/overrides.json`, applied after the satellite data, so rebuilding never erases them. It holds the village outline now; building corrections will follow.
 - **Publishing:** each push runs tests, builds, and publishes to the `gh-pages` branch, exactly as Rooftop Acres does.
 - **Tests:** `npm test` checks scale, positions, speeds, collisions and water; `npm run e2e` plays the built game with real touch input.
 

@@ -33,6 +33,11 @@ describe('the baked village', () => {
     expect(Math.hypot(x - 1200, z + 900)).toBeLessThan(.5);
     const b = world.buildings[1041], cx = (b.pts[0] + b.pts[4]) / 2, cz = (b.pts[1] + b.pts[5]) / 2; expect(codeOf(world.buildingAt(cx, cz)!)).toBe('B-1042');
   });
+  it('uses the village outline drawn by a villager', () => {
+    const p = meta.places.find(q => q.n.includes('Naik'))!;
+    expect(world.villageAt(p.x, p.z)).toBe('Sarikhurad'); expect(world.villageAt(-60, -600)).toBe('Sarikhurad');
+    expect(world.villageAt(-60, -1290)).toBe('Saribujrang'); expect(world.villageAt(250, 430)).not.toBe('Sarikhurad');
+  });
   it('never renumbers houses, because people have sent photos with these codes', () => {
     expect([1, 1042, 3233].map(n => world.buildings[n - 1].pts.slice(0, 2))).toEqual(FROZEN);
   });
