@@ -133,3 +133,7 @@ You decide. Suggested checklist, walked on your own phone:
 2. Should neighbouring villages stay fully explorable, or should the map focus on Sarikhurad?
 3. Is the high school pin (R N Naik Sarvajanik High School) in the right place?
 4. What is the first thing you want to do in the village once walking around feels right?
+
+## Survey camera (development only)
+
+Opens only at `?survey=1`; a separate page (`survey.html`, `src/survey/`) built after the game by `vite.survey.config.ts`, so the game's own files are unchanged by it. It records GPS, a hand-corrected pin, game x/z, heading, pitch, roll, lens, floor, house code and note in a strip with a QR code below the picture. Nothing is uploaded: pictures go to the iPhone share sheet, progress stays in the phone's local storage, and the page's security policy blocks other servers. **Never commit survey pictures.** Read the details back with `python tools/read_survey.py photo.jpg`. Test: `node tests/survey.cjs <folder>` after a build. To remove it: delete `survey.html`, `src/survey/`, `vite.survey.config.ts`, `tools/read_survey.py`, `tests/survey.*`, the second half of the build script, the `qrcode-generator` package and the one-line script in `index.html`.

@@ -5,12 +5,15 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && vite build --config vite.survey.config.ts",
     "preview": "vite preview",
     "test": "vitest run",
     "e2e": "node tests/e2e.cjs"
   },
-  "dependencies": { "three": "^0.187.0" },
+  "dependencies": {
+    "qrcode-generator": "^2.0.4",
+    "three": "^0.187.0"
+  },
   "devDependencies": {
     "@types/node": "^22.0.0",
     "@types/three": "^0.187.0",
