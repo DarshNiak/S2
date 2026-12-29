@@ -122,10 +122,10 @@ export function b1775(world: World, b: Building): THREE.Group {
     for (let i = -5; i < 16; i++) for (const s of [1, -1]) { let k0 = i / 16, k1 = k0 + .49, y0 = .1, y1 = 1.35; if (k0 < 0) { y0 += -k0 / .49 * 1.25; k0 = 0; } if (k1 > 1) { y1 -= (k1 - 1) / .49 * 1.25; k1 = 1; } line(s > 0 ? k0 : 1 - k0, y0, s > 0 ? k1 : 1 - k1, y1, .004, 0x55595a); }
     h.blockRun(a, b, .08, 1.35);
   }
-  for (const u of [-.4, 2.6]) { h.box(u, u + .36, y - .4, y + 1.55, -7.25, -6.89, 0xb5b0a3); h.block(u, u + .36, -7.25, -6.89, 1.6); h.mesh(new THREE.SphereGeometry(.15, 14, 10), lam(0xf3f1ea), u + .18, y + 1.72, -7.07); }
-  bars(1.32, -7.07, 2.58, -7.07, y, 1.55, 11); h.block(1.32, 2.6, -7.12, -7.02, 1.55); bars(0, -7.05, 0, -5.8, y, 1.55, 11);   // left leaf stands open so you can walk in
-  for (const u of [-.42, 2.98]) h.box(u, u + .05, y, y + 2.6, -7.1, -7.05, IRON);
-  h.box(-.42, 3.03, y + 2.55, y + 2.6, -7.1, -7.05, IRON);
+  for (const u of [-.3, 2.6]) { h.box(u, u + .36, y - .4, y + 1.55, -7.25, -6.89, 0xb5b0a3); h.block(u, u + .36, -7.25, -6.89, 1.6); h.mesh(new THREE.SphereGeometry(.15, 14, 10), lam(0xf3f1ea), u + .18, y + 1.72, -7.07); }
+  bars(1.32, -7.07, 2.58, -7.07, y, 1.55, 11); h.block(1.32, 2.6, -7.12, -7.02, 1.55); bars(.12, -7.05, .12, -5.8, y, 1.55, 11);   // left leaf stands open so you can walk in
+  for (const u of [-.3, 2.98]) h.box(u, u + .05, y, y + 2.6, -7.1, -7.05, IRON);
+  h.box(-.3, 3.03, y + 2.55, y + 2.6, -7.1, -7.05, IRON);
   {      // rough concrete strip from the gate to the lane
     const e = [-10.15, -10.05, -10.3, -10.1, -10.25, -9.95, -10.2, -10.05, -9.9]; for (let i = 0; i < 8; i++) { const u = -.75 + i * .54, w = u + .54; for (let j = 0; j < 3; j++) { const V = (q: number, k: number) => -7 + (e[q] + 7) * k / 3, p = [[u, V(i, j + 1)], [w, V(i + 1, j + 1)], [w, V(i + 1, j)], [u, V(i, j)]]; h.quad(p.map(([a, b]) => [a, gy(a, b) + .15, b]), 0x94826c, 'plaster'); } }
   }

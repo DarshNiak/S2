@@ -140,7 +140,7 @@ First two pictures from the Survey camera on a real iPhone. Camera spots were so
 
 ## Entrance of B-1775 (survey photos, 29 Dec 2026)
 
-One picture inside the gate gave the tiled drive, planter walls and pots, wire pergola, tiled parking with a dark car, clear shed roof, tractor, cultivator and lawn (`src/world/custom/drive.ts`). Two pictures from the gate gave the mango and teak trees across the lane. Guesses: the pergola posts at the gate, everything on the lawn beyond the picture edge, plate texts (left blank on purpose). Open: the height and line of the thick cable over the lane.
+One picture inside the gate gave the tiled drive, planter walls and pots, wire pergola, tiled parking with a dark car, clear shed roof, tractor, cultivator and lawn (`src/world/custom/drive.ts`). Two pictures from the gate gave the mango and teak trees across the lane. The left planter wall runs into the left gate pillar, as the owner pointed out, and the pergola rests on the two gate pillars (front photo). Guesses: everything on the lawn beyond the picture edge, plate texts (left blank on purpose). Open: the height and line of the thick cable over the lane.
 
 ## Survey camera (development only)
 
