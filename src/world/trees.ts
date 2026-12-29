@@ -39,11 +39,22 @@ function spray(p: Parts, r: () => number, row: number, i: number, at: number[], 
   o.position.set(at[0], at[1], at[2]); o.lookAt(at[0] + out[0] + (r() - .5) * wild, at[1] + out[1] + (r() - .5) * wild, at[2] + out[2] + (r() - .5) * wild); o.rotateZ(r() * 6.3); o.updateMatrix(); p.add(g.applyMatrix4(o.matrix), shade, normal);
 }
 /** Leafy ball of radius 1 made of photo sprays, bright on top and dark inside and below. */
-export function leafBall(row: number, cards: number, size: number, seed: number): THREE.BufferGeometry {
+export function leafBall(row: number, cards: number, size: number, seed: number, wild = 2.4): THREE.BufferGeometry {
   const r = rng(seed), p = new Parts;
   for (let i = 0; i < cards; i++) {
     const v = 1 - 2 * (i + .5) / cards, a = i * 2.39996 + r(), s = Math.sqrt(1 - v * v), k = .55 + r() * .5, e = size * (.75 + r() * .5), d = [Math.cos(a) * s, v, Math.sin(a) * s];
-    spray(p, r, row, i, d.map(q => q * k), [d[0], d[1] + .3, d[2]], e, 2.4, (x, y, z) => { const l = (.24 + .68 * Math.min(1.1, Math.hypot(x, y, z))) * (.8 + .32 * y); return [l, l, l]; }, (x, y, z) => unit(x, y + .35, z));
+    spray(p, r, row, i, d.map(q => q * k), [d[0], d[1] + .3, d[2]], e, wild, (x, y, z) => { const l = (.24 + .68 * Math.min(1.1, Math.hypot(x, y, z))) * (.8 + .32 * y); return [l, l, l]; }, (x, y, z) => unit(x, y + .35, z));
+  }
+  return p.geometry();
+}
+
+/** Tip of a mango branch: ten long leaves drooping round it like a star, 1 unit from the middle to the leaf tips. */
+export function rosette(): THREE.BufferGeometry {
+  const p = new Parts, r = rng(12);
+  for (let i = 0; i < 10; i++) {
+    const lit = [1.25, .62, 1, .8, 1.35, .7, 1.1, .55, 1.2, .85][i], up = i < 3 ? .75 : .3 - r() * .25, len = (i < 3 ? .7 : .85) + r() * .2, w = .115 + r() * .03, at = (t: number) => [t * len * (1 - up * .3), up * t - (.35 + up * .6) * t * t], [mx, my] = at(.45), [ex, ey] = at(1);
+    const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, mx, my, w, mx, my, -w, ex, ey, 0], 3)); g.setIndex([0, 1, 2, 2, 1, 3]);      // two triangles, bent in the middle
+    p.add(g.rotateY(i * 2.4 + r() * .4), (x, _y, z) => { const k = (.34 + .72 * Math.min(1, Math.hypot(x, z) * 1.6)) * lit; return [k, k, k]; }, (x, _y, z) => unit(x * .7, .9, z * .7), [.5, .5]);
   }
   return p.geometry();
 }
@@ -66,7 +77,7 @@ function broadleaf(cards: number, size: number, trunk: boolean): [THREE.BufferGe
 }
 
 /** Coconut palm, 1 unit tall. */
-function palm(fronds: number, seg: number, wide = .16): [THREE.BufferGeometry, THREE.BufferGeometry] {
+function palm(fronds: number, seg: number, wide = .16, real = false): [THREE.BufferGeometry, THREE.BufferGeometry] {
   const leaf = new Parts, wood = new Parts, r = rng(4), bend = (y: number) => .05 * y * y;
   const t = new THREE.CylinderGeometry(.011, .017, .9, 7, 6).translate(0, .45, 0), p = t.attributes.position;
   for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) + bend(p.getY(i)));
@@ -74,6 +85,13 @@ function palm(fronds: number, seg: number, wide = .16): [THREE.BufferGeometry, T
   for (let i = 0; i < fronds; i++) {
     const g = new THREE.PlaneGeometry(.40, wide, seg, 2).rotateX(-Math.PI / 2).translate(.2, 0, 0), q = g.attributes.position, up = 1.8 - 2.5 * (i + .5) / fronds, a = i * 2.39996 + r() * .3;
     for (let k = 0; k < q.count; k++) { const x = q.getX(k); q.setY(k, x * up - x * x * (up > 0 ? 2.9 : 1.3) - Math.abs(q.getZ(k)) * .5); q.setX(k, x * (1 - Math.min(.55, Math.abs(up) * .32))); }
+    if (real) {      // full-length fronds that rise, spread or hang and then arch over, as on the corner palm in the photo
+      const n = (i + .5) / fronds, e0 = 1.42 - 2.05 * n + (r() - .5) * .2, sag = .75 + .5 * r() + .5 * Math.sin(n * 3.1), len = .43 * (.88 + r() * .2);
+      for (let k = 0; k < q.count; k++) {
+        const t = (k % (seg + 1)) / seg; let X = 0, Y = 0; for (let m = 0; m < 12; m++) { const w = e0 - sag * ((m + .5) / 12 * t) ** 1.5; X += Math.cos(w) * t / 12; Y += Math.sin(w) * t / 12; }
+        const side = q.getZ(k); q.setXYZ(k, X * len, Y * len - Math.abs(side) * .55, side);
+      }
+    }
     leaf.add(g.rotateY(a).translate(bend(.9), .9, 0), (x, y, z) => { const k = .5 + Math.hypot(x, z) * .8; const e = Math.max(0, .84 - y) * 5; return [(.80 + e * .35) * k, (.86 + e * .1) * k, .62 * k]; }, (x, _y, z) => unit(x, .35, z));
   }
   return [leaf.geometry(), wood.geometry()];
@@ -81,7 +99,8 @@ function palm(fronds: number, seg: number, wide = .16): [THREE.BufferGeometry, T
 
 /** One detailed coconut palm, 1 unit tall, for photo-built places. */
 export function palmParts(): THREE.Mesh[] {
-  const [leaf, wood] = palm(34, 9, .13), l = new THREE.MeshLambertMaterial({ map: frondTexture(), alphaTest: .35, vertexColors: true, side: THREE.DoubleSide });
+  const [leaf, wood] = palm(34, 9, .115, true), l = new THREE.MeshLambertMaterial({ map: frondTexture(), alphaTest: .35, vertexColors: true, side: THREE.DoubleSide, color: new THREE.Color(1.75, 1.45, 1.7) });
+  l.onBeforeCompile = foliage().onBeforeCompile;      // sunlight comes through the leaves, so undersides are not black
   return [new THREE.Mesh(leaf, l), new THREE.Mesh(wood, new THREE.MeshLambertMaterial({ vertexColors: true }))].map(m => { m.castShadow = true; return m; });
 }
 

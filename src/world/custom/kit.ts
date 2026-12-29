@@ -147,7 +147,7 @@ export class House {
       this.run(A, E, k * 2, g - .3, g + h * .85, 0x2c2a18); this.blockRun([u0 + du * a, v0 + dv * a], [u0 + du * e, v0 + dv * e], k * 2, h);
     }
     for (let i = 0; i < n; i++) {
-      const cap = r() < 1.3 / L, a = cap ? (r() < .5 ? .12 : L - .12) : r() * L, side = r() * 2 - 1, up = r(), top = up > .62, y = top ? h * (.92 + r() * .1) : .1 + r() * h * .85, off = (top || cap ? side : Math.sign(side)) * w * .42;
+      const cap = r() < 2.4 / L, a = cap ? (r() < .5 ? .12 : L - .12) : r() * L, side = r() * 2 - 1, up = r(), top = up > .62, y = top ? h * (.92 + r() * .1) : .1 + r() * h * .85, off = (top || cap ? side : Math.sign(side)) * w * .42;
       const u = u0 + du * a - dv * off, v = v0 + dv * a + du * off, s = .235 + r() * .11, [x, z] = this.at(u, v), c = new THREE.Color(colors[Math.floor(r() * colors.length)]).multiplyScalar((.5 + .6 * y / h) * (.8 + r() * .4));
       const o = new THREE.Object3D(), [nx, nz] = [this.at(u - dv * off, v + du * off)[0] - x, this.at(u - dv * off, v + du * off)[1] - z]; o.position.set(x, this.world.heightAt(x, z) + y, z);
       o.lookAt(x + nx + (r() - .5) * .3, o.position.y + (top ? .5 : .12), z + nz + (r() - .5) * .3); o.rotateZ(r() * 6); o.updateMatrix();

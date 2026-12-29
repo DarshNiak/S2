@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { World } from '../data';
-import { foliage, leafBall, palmParts } from '../trees';
+import { foliage, leafBall, palmParts, rosette } from '../trees';
 import { frondTexture, photo, rng } from '../textures';
+import { roadDetail } from '../roads';
 import type { House } from './kit';
 
 /**
@@ -32,11 +33,11 @@ export function farm(world: World, h: House): THREE.Group {
   soil((x, z) => {
     const [u, v] = L(x, z), north = z + 858.2 - .02 * (x + 160), south = v < 6.6 ? -3 - u : v < 16.2 ? .1 - u : 3 - u;
     return Math.min((v + 8.6) * 2, north * 2, south * 2, (19 - v) / 5);
-  }, -171, -140, -859, -834, 0xdfd2ca);
+  }, -171, -140, -859, -834, 0xcfcad0);
   soil((x, z) => Math.min(-(z + 867.6), (z + 889) / 5, (x + 173) / 3, (-142 - x) / 6) * (.75 + .2 * Math.sin(x * 1.3) * Math.sin(z * 1.1 + x * .4)), -174, -141, -890, -867, 0xc9b8ae);
 
   // ---- clipped hedge along the lane, round the corner and along the main road
-  const HEDGE = [0x8ca08c, 0x809478, 0xa0a08c, 0x74886c, 0xa09488], RED = [0xac9490, 0x988880, 0x8c9880, 0xb48c80, 0x98a08c], corner = [-167.15, -855.9], end = [-145.5, -857.7];
+  const HEDGE = [0x9cc4b4, 0x90b8a0, 0xb0c0b0, 0x84ac90, 0xb4b8b0], RED = [0xbcb4b8, 0xa4b4a8, 0x98bca8, 0xc8a8a4, 0xa8c0b4], corner = [-167.15, -855.9], end = [-145.5, -857.7];
   const hedge = (a: number[], b: number[], hh: number, w: number, c: number[], seed: number) => { const [u0, v0] = L(a[0], a[1]), [u1, v1] = L(b[0], b[1]); h.hedge(u0, v0, u1, v1, hh, w, c, seed); };
   hedge(h.at(-3.2, -7.2), [-168, -850], 1.1, .95, HEDGE, 1); hedge([-168, -850], corner, 1.1, .95, RED, 2); hedge(corner, [-159, -855.95], 1.12, .95, RED, 3); hedge([-159, -855.95], [-152, -857.05], 1.15, .95, HEDGE, 4); hedge([-152, -857.05], end, 1.15, .95, HEDGE, 5);
   // the far side of the lane, and wild growth beyond the main road
@@ -45,15 +46,28 @@ export function farm(world: World, h: House): THREE.Group {
   wild([[-179.5, -868], [-174.5, -868.6]], 2, 1.2, 22); wild([[-170.6, -867.8], [-165.2, -867.9]], 1.1, .75, 23); wild([[-161.2, -868.2], [-157, -868.4], [-150, -869.4]], 2.2, 1.35, 24);
 
   // ---- plants: each bush is a few leafy lobes over a dark core
-  const balls: THREE.Matrix4[] = [], tint: THREE.Color[] = [], teak: THREE.Matrix4[] = [], teakTint: THREE.Color[] = [], guava: THREE.Matrix4[] = [], cores: THREE.Matrix4[] = [], stems: THREE.Matrix4[] = [], r = rng(41);
+  const balls: THREE.Matrix4[] = [], tint: THREE.Color[] = [], teak: THREE.Matrix4[] = [], teakTint: THREE.Color[] = [], guava: THREE.Matrix4[] = [], cores: THREE.Matrix4[] = [], stems: THREE.Matrix4[] = [], stars: THREE.Matrix4[] = [], starTint: THREE.Color[] = [], r = rng(41);
   const put = (list: THREE.Matrix4[], x: number, y: number, z: number, w: number, hh: number) => list.push(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), r() * 6.283), new THREE.Vector3(w, hh, w)));
-  const lobe = (x: number, y: number, z: number, w: number, hh: number, yellow = 0) => { put(balls, x, y, z, w, hh); const v = .85 + r() * .3; tint.push(new THREE.Color(v * (.62 + yellow * .75), v * (.76 + yellow * .5), v * .6)); if (w > .3) put(cores, x, y, z, w * .6, hh * .6); };
+  type Lobe = [x: number, y: number, z: number, w: number, hh: number, yellow: number]; let lobes: Lobe[] = [];
+  const lobe = (x: number, y: number, z: number, w: number, hh: number, yellow = 0) => { lobes.push([x, y, z, w, hh, yellow]); put(balls, x, y, z, w, hh); const v = .85 + r() * .3; tint.push(new THREE.Color(v * (.6 + yellow * .8), v * (.72 + yellow * .55), v * .66)); if (w > .3) put(cores, x, y, z, w * .6, hh * .6); };
+  // leaf stars over the outside of the lobes, about one hand apart, facing out and up
+  const dress = () => {
+    for (const [i, [x, y, z, w, hh, yellow]] of lobes.entries()) for (let k = 0, n = Math.round(3.4 * Math.PI * w * (w + hh) / .062); k < n; k++) {
+      const v = 1 - 1.65 * (k + .5) / n, a = k * 2.4 + i, s = Math.sqrt(1 - v * v), N = new THREE.Vector3(Math.cos(a) * s, v, Math.sin(a) * s), f = .84 + r() * r() * .5, P = new THREE.Vector3(x + N.x * w * f, y + v * hh * f, z + N.z * w * f);
+      if (lobes.some((o, j) => j !== i && ((P.x - o[0]) / o[3]) ** 2 + ((P.y - o[1]) / o[4]) ** 2 + ((P.z - o[2]) / o[3]) ** 2 < .8)) continue;
+      const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(N.x + (r() - .5) * .5, Math.max(.15, v) + .55, N.z + (r() - .5) * .5).normalize()).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), r() * 6.28)), e = .17 + r() * .09;
+      stars.push(new THREE.Matrix4().compose(P, q, new THREE.Vector3(e, e, e))); const l = (.5 + .5 * (v + .65) / 1.65) * (.75 + r() * .5), fresh = r() < .02 + yellow * .55, m = r();
+      starTint.push(fresh ? new THREE.Color((.24 + m * .12) * l, (.31 + m * .06) * l, .06 * l) : new THREE.Color((.15 + m * .05) * l, .235 * l, (.09 - m * .03) * l));
+    }
+    lobes = [];
+  };
   const stem = (x: number, y: number, z: number, w: number, hh: number) => stems.push(new THREE.Matrix4().makeScale(w, hh, w).setPosition(x, y + hh / 2, z));
   for (const [x, z, H, R, y = 0] of MANGO) {
-    const b = gy(x, z); stem(x, b, z, .05, H * .5); lobe(x, b + H * .52, z, R * .78, H * .5, y * .5);
-    for (let i = 0, n = 7; i < n; i++) { const a = i * 6.283 / n + r(), k = .36 + r() * .26, s = .36 + r() * .18; lobe(x + Math.cos(a) * R * k, b + H * (.3 + r() * .24), z + Math.sin(a) * R * k, R * s, H * (.27 + r() * .08), r() < .5 ? y : 0); }
+    const b = gy(x, z); stem(x, b, z, .05, H * .5); lobe(x, b + H * .56, z, R * .6, H * .42, y * .5);
+    for (let i = 0, n = 8; i < n; i++) { const a = i * 6.283 / n + r() * .7, k = .42 + r() * .3, s = .34 + r() * .16; lobe(x + Math.cos(a) * R * k, b + H * (.28 + r() * .26), z + Math.sin(a) * R * k, R * s, H * (.2 + r() * .1), r() < .5 ? y : 0); }
+    dress();
   }
-  for (const [x, z, H, R, y = 0] of SAPLING) { const b = gy(x, z); stem(x, b, z, .025, H * .7); lobe(x, b + H * .74, z, R, H * .27, y); }
+  for (const [x, z, H, R, y = 0] of SAPLING) { const b = gy(x, z); stem(x, b, z, .025, H * .7); lobe(x, b + H * .74, z, R, H * .27, y); dress(); }
   for (const [x, z, H, R] of [[-155.6, -840.9, 2.9, .9], [-157, -841.3, 2.5, .8], [-154.4, -841.4, 2.3, .75], [-152.5, -841.2, 1.5, .5]]) { const b = gy(x, z); stem(x, b, z, .05, H * .6); put(guava, x, b + H * .55, z, R, H * .47); put(cores, x, b + H * .5, z, R * .6, H * .38); }      // guava by the house wall
   // teaks across the lane, tall and gappy with big yellowing leaves
   for (const [x, z, H, R] of [[-179.2, -853.9, 15.5, 3], [-177.2, -856.2, 9.6, 2.5], [-179.4, -849.6, 16.5, 2.8]]) {
@@ -61,8 +75,12 @@ export function farm(world: World, h: House): THREE.Group {
     for (let i = 0, n = Math.round(H * 2); i < n; i++) { const k = (i + r() * .8) / n, a = i * 2.4 + r(), s = R * (.36 - .1 * k) * (.7 + r() * .7), o = R * (1.05 - k * .62) * Math.sqrt(r()) * 1.15; put(teak, x + Math.cos(a) * o, b + H * (.24 + .74 * k), z + Math.sin(a) * o, s, s * .8); const v = .42 + .4 * k + r() * .2; teakTint.push(new THREE.Color(v * (.92 + r() * .2), v * .95, v * .72)); }
   }
   const inst = (geo: THREE.BufferGeometry, mat: THREE.Material, list: THREE.Matrix4[], colors?: THREE.Color[], cast = true) => { const m = new THREE.InstancedMesh(geo, mat, list.length); list.forEach((q, i) => { m.setMatrixAt(i, q); if (colors) m.setColorAt(i, colors[i]); }); m.castShadow = cast; m.receiveShadow = true; m.computeBoundingSphere(); g.add(m); };
-  inst(leafBall(0, 66, .8, 31), foliage(), balls, tint); inst(leafBall(2, 26, 1.12, 32), foliage(), teak, teakTint); inst(leafBall(3, 60, .68, 33), foliage(), guava);
-  inst(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshLambertMaterial({ color: 0x161e0e }), cores, undefined, false); inst(new THREE.CylinderGeometry(.75, 1, 1, 7), new THREE.MeshLambertMaterial({ color: 0x7a6650 }), stems);
+  inst(leafBall(0, 44, .7, 31, 1.3), foliage(), balls.map(q => q.clone().scale(new THREE.Vector3(.86, .86, .86))), tint.map(c => c.clone().multiplyScalar(.6)));
+  const leaf = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); leaf.onBeforeCompile = foliage().onBeforeCompile; 
+  { inst(rosette(), leaf, stars.map(m => m.clone().premultiply(new THREE.Matrix4().makeTranslation(157, 0, 848))), starTint, false); const near = g.children[g.children.length - 1], lod = new THREE.LOD(); lod.position.set(-157, 0, -848); lod.addLevel(near, 0); lod.addLevel(new THREE.Object3D(), 110); g.add(lod);
+    lod.update = c => { THREE.LOD.prototype.update.call(lod, c); if (roadDetail.lite) near.visible = false; }; }      // single leaves only matter close by
+  inst(leafBall(2, 26, 1.12, 32), foliage(), teak, teakTint); inst(leafBall(3, 70, .6, 33, 1.7), foliage(), guava);
+  inst(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshLambertMaterial({ color: 0x2b3a1e }), cores, undefined, false); inst(new THREE.CylinderGeometry(.75, 1, 1, 7), new THREE.MeshLambertMaterial({ color: 0x7a6650 }), stems);
   const block = (x: number, z: number, w: number, hh: number) => { const [u, v] = L(x, z); h.block(u - w, u + w, v - w, v + w, hh); };
   for (const [x, z, H, R] of MANGO) block(x, z, R * .45, H);
   for (const [x, z] of [[-179.2, -853.9], [-177.2, -856.2], [-179.4, -849.6]]) block(x, z, .25, 6);
@@ -123,6 +141,7 @@ export function farm(world: World, h: House): THREE.Group {
 function tidy(g: THREE.Group): THREE.Group {
   const kinds = new Map<string, { m: THREE.Material; parts: THREE.BufferGeometry[]; cast: boolean }>(), white = new THREE.Color(1, 1, 1);
   for (const o of [...g.children] as THREE.Mesh[]) {
+    if ((o as unknown as THREE.LOD).isLOD) continue;
     const line = (o as unknown as THREE.Line).isLine, m = o.material as THREE.MeshLambertMaterial; if ((o as THREE.InstancedMesh).isInstancedMesh || m.transparent) continue;
     o.updateMatrix(); let q = o.geometry.clone().applyMatrix4(o.matrix);
     if (line) { const p = q.attributes.position, idx: number[] = []; for (let i = 0; i + 1 < p.count; i++) idx.push(i, i + 1); q.setIndex(idx); } else if (!q.index) q.setIndex(Array.from({ length: q.attributes.position.count }, (_, i) => i));
